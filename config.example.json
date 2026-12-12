@@ -1,0 +1,95 @@
+{
+  "capabilities": {
+    "web": {
+      "exa": false,
+      "opencli": false
+    },
+    "bm": false,
+    "session": false,
+    "cpr": false,
+    "dashboard": false,
+    "events": false,
+    "jobs": false,
+    "paseo": false,
+    "wecom": false
+  },
+  "expose_playbooks": [
+    "doctor"
+  ],
+  "timezone": "",
+  "env_file": "",
+  "web": {
+    "key_env": "EXA_API_KEY",
+    "search": {
+      "num_results": 5,
+      "text_chars": 800,
+      "type": "auto",
+      "timeout_ms": 15000
+    },
+    "fetch": {
+      "text_chars": 8000,
+      "live": false,
+      "timeout_ms": 20000
+    }
+  },
+  "bm": {
+    "command": "bm",
+    "config_dir": "",
+    "default_domain": "general",
+    "domains": {},
+    "folders": {}
+  },
+  "session": {
+    "db_path": "",
+    "sync": {
+      "sources": [],
+      "interval_minutes": 5,
+      "dsh_root": "",
+      "antigravity_root": ""
+    }
+  },
+  "cpr": {
+    "listen": {
+      "host": "127.0.0.1",
+      "port": 8744
+    },
+    "db_path": "",
+    "identity_header": "x-session-id",
+    "upstream_timeout_ms": 120000,
+    "cooldown_ms": 60000,
+    "master_key_env": "CPR_MASTER_KEY",
+    "tenants": [],
+    "backends": [],
+    "models": []
+  },
+  "dashboard": {
+    "listen": {
+      "host": "127.0.0.1",
+      "port": 8745
+    },
+    "cpr_db": "",
+    "sessions_db": ""
+  },
+  "events": {
+    "db_path": ""
+  },
+  "jobs": {
+    "dir": "",
+    "exclude": [],
+    "dsh_bin": "dsh",
+    "dsh_home": "",
+    "dsh_env_file": ""
+  },
+  "paseo": {
+    "command": "paseo",
+    "home": "",
+    "host": "",
+    "default_provider": "",
+    "default_mode": "",
+    "timeout_ms": 600000
+  },
+  "wecom": {
+    "hook_url": "",
+    "secret_file": ""
+  }
+}

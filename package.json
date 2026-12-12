@@ -1,0 +1,43 @@
+{
+  "name": "fstack",
+  "version": "0.1.0",
+  "description": "Skill-first personal agent runtime, CLI/SDK capabilities, and curated engineering playbooks.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "files": [
+    "bin/",
+    "capabilities/",
+    "playbooks/",
+    "principles/",
+    "config.example.json",
+    "index.mjs",
+    "SKILL.md",
+    "README.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "exports": {
+    ".": "./index.mjs",
+    "./core": "./capabilities/core/env.mjs",
+    "./session": "./capabilities/session/index.mjs",
+    "./bm": "./capabilities/bm/bm.mjs",
+    "./web": "./capabilities/web/web.mjs",
+    "./wecom": "./capabilities/wecom/send.mjs",
+    "./events": "./capabilities/events/events.mjs",
+    "./jobs": "./capabilities/jobs/jobs.mjs",
+    "./cpr": "./capabilities/cpr/index.mjs",
+    "./dashboard": "./capabilities/dashboard/server.mjs",
+    "./paseo": "./capabilities/paseo/paseo.mjs",
+    "./ops": "./capabilities/ops/index.mjs",
+    "./capabilities/*": "./capabilities/*"
+  },
+  "bin": {
+    "fstack": "./bin/fstack.mjs"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>fstack Dashboard</title>
+  <link rel="stylesheet" href="/app.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">fstack</div>
+    <nav class="tabs" id="tabs">
+      <button data-tab="overview" class="active">Overview</button>
+      <button data-tab="sessions">Sessions</button>
+      <button data-tab="turns">Turns</button>
+      <button data-tab="usage">Usage</button>
+    </nav>
+    <div class="meta" id="top-meta"></div>
+  </header>
+
+  <main class="container">
+    <section id="tab-overview" class="panel active"></section>
+    <section id="tab-sessions" class="panel"></section>
+    <section id="tab-turns" class="panel"></section>
+    <section id="tab-usage" class="panel"></section>
+  </main>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
