@@ -1,6 +1,6 @@
 ---
 name: fstack
-description: Personal fstack orchestrator combining local runtime capabilities (bm memory, session lookup, web search/fetch, cpr router, dashboard, jobs/events, paseo subagent orchestration, WeCom push, ops doctor/link) with curated engineering principles and playbooks (forge-my-stack, matt-grill-me, matt-codebase-design, matt-improve-architecture, matt-code-review, matt-diagnose, pstack-investigate, pstack-bug-fix, pstack-unslop, doctor). Use as the single entry point for engineering tasks, design reviews, debugging, architecture refinement, and personal stack operations.
+description: Personal fstack orchestrator combining local runtime capabilities (bm memory, session lookup, web search/fetch, browser automation/SPA debugging, px0 code review URLs, cpr router, dashboard, jobs/events, paseo subagent orchestration, WeCom push, ops doctor/link) with curated engineering principles and playbooks (forge-my-stack, matt-grill-me, matt-codebase-design, matt-improve-architecture, matt-code-review, matt-diagnose, pstack-investigate, pstack-bug-fix, pstack-unslop, pstack-in-your-own-words, doctor). Use as the single entry point for engineering tasks, design reviews, debugging, architecture refinement, and personal stack operations.
 ---
 
 # fstack
@@ -15,6 +15,7 @@ description: Personal fstack orchestrator combining local runtime capabilities (
 - **反迎合**：认为前提有误、需求过度或设计不值当时，直接给真实判断并说不。
 - **读当前工作区规矩**：若当前工作目录存在 `AGENTS.md`，新建或改动项目文件前先阅读以确定归位，不往无关目录散落临时文件。
 - **阶段沉淀与汇报**：若启用了 `bm`，排障修坑、架构决策或工具摩擦（`ops/friction`）当场查重后沉淀；若启用了 `wecom`，里程碑或收尾时发一句结论与下一步（未启用则静默跳过）。
+- **审阅直达 `px0`**：若启用了 `px0`，向用户汇报本机目录、文件改动或具体代码行并方便对方在浏览器里点开查看时，调 `fstack px0 <path[:line]>` 生成可点击审阅 URL，而非只做口述。
 - **按能力路由**：先看 `$FSTACK_HOME/config.json` 启用的能力。
 
 ## Principles（按需阅读）
@@ -50,6 +51,7 @@ description: Personal fstack orchestrator combining local runtime capabilities (
 | `pstack-investigate` | 只读深挖“怎么跑的 / 当年为什么这么设计”（含 `why`） | 按需 | [playbooks/pstack-investigate/SKILL.md](playbooks/pstack-investigate/SKILL.md) |
 | `pstack-bug-fix` | 科学二分定位根因、最小修复、同表面红变绿验证 | 按需 | [playbooks/pstack-bug-fix/SKILL.md](playbooks/pstack-bug-fix/SKILL.md) |
 | `pstack-unslop` | 去除回复、文档或改动中的 AI 腔与冗余废话 | 按需 | [playbooks/pstack-unslop/SKILL.md](playbooks/pstack-unslop/SKILL.md) |
+| `pstack-in-your-own-words` | 动手前用自己的话复述理解到的用户目标与要解决的问题 | 显式 | [playbooks/pstack-in-your-own-words/SKILL.md](playbooks/pstack-in-your-own-words/SKILL.md) |
 | `forge-my-stack` | CLI + `.atoms`、上下文成本、状态分离与跨机工作栈设计启发 | 按需 | [playbooks/forge-my-stack/SKILL.md](playbooks/forge-my-stack/SKILL.md) |
 | `doctor` | 诊断并修复本机 `fstack` 软链、配置与能力状态 | 按需 | [playbooks/doctor/SKILL.md](playbooks/doctor/SKILL.md) |
 
@@ -61,7 +63,7 @@ description: Personal fstack orchestrator combining local runtime capabilities (
 
 ```bash
 fstack run - <<'EOF'
-import { session, bm, web, wecom, events, jobs, cpr, dashboard, paseo, ops, env } from 'fstack';
+import { session, bm, web, wecom, events, jobs, cpr, dashboard, paseo, px0, ops, env } from 'fstack';
 import { queryParts } from 'fstack/session';
 // 组合查询/筛选/沉淀/通知，一次执行返回精炼结果；各门面均带不可枚举 .atoms
 EOF
@@ -74,9 +76,19 @@ EOF
 | 记忆 `bm` | `fstack bm` · `fstack/bm` | `search` / `read` / `write` / `observe` / `edit` / `delete` / `ls` / `recent` / `status` / `projects` · `.atoms.runBmCli` | [bm/README.md](capabilities/bm/README.md) |
 | 会话 `session` | `fstack session` · `fstack/session` | `list` / `show` / `search` / `stats` / `import` (`sync`) / `export` · `.atoms.queryParts` / `queryTurns` | [session/schema.md](capabilities/session/schema.md) |
 | 联网 `web` | `fstack web` · `fstack/web` | `search` / `fetch` · `.atoms.callExa` / `resolveExaKey` / `fetchViaOpencli` | [web/README.md](capabilities/web/README.md) |
+| 浏览器 `browser` | `fstack browser` · `fstack/browser` | `inspect` / `run` / `network`（`show` / `mock`） / `snapshot` / `cmd`（底层 `@playwright/cli`） | [browser/README.md](capabilities/browser/README.md) |
 | 路由 `cpr` | `fstack cpr` · `fstack/cpr` | `serve` / `status` · SDK `cpr.config/ledger/createServer` · `.atoms` | [cpr/README.md](capabilities/cpr/README.md) |
 | 看板 `dashboard` | `fstack dashboard` · `fstack/dashboard` | `[--host 127.0.0.1] [--port 8745]` · SDK `dashboard` · `.atoms.queryCprTurns` | [dashboard/README.md](capabilities/dashboard/README.md) |
 | 任务与事件 `jobs` · `events` | `fstack jobs` · `fstack events` · `fstack/jobs` · `fstack/events` | `jobs list\|status\|run\|sync\|disable\|enable\|remove` · `events emit\|list\|dispatch\|prune` · `.atoms` | [jobs/README.md](capabilities/jobs/README.md) · [events/README.md](capabilities/events/README.md) |
 | 编排 `paseo` | `fstack paseo` · `fstack/paseo` | `status` / `providers` / `models` / `run` / `send` / `wait` / `logs` / `ls` · `paseo.fanOut` · `.atoms` | [paseo/README.md](capabilities/paseo/README.md) |
+| 代码审阅 `px0` | `fstack px0` · `fstack/px0` | `url` / `open` / `ls` / `stop` · `px0.url` · `.atoms.resolveWorkspaceTarget` / `buildPx0Url` | [px0/README.md](capabilities/px0/README.md) |
 | 通知 `wecom` | `fstack wecom` · `fstack/wecom` | `"<text>"` / `--file <path\|->` / `--dry-run` · `.atoms.postWecomPayload` | [wecom/README.md](capabilities/wecom/README.md) |
 | 运维 `ops` | `fstack doctor` · `fstack link` · `fstack/ops` | `doctor [--fix]` · `link [--dry-run\|--check]` | [ops/README.md](capabilities/ops/README.md) · [playbooks/doctor/SKILL.md](playbooks/doctor/SKILL.md) |
+
+**Web 三层路由与 React SPA 铁律**：
+1. 检索 / 公开静态正文 → `fstack web search|fetch`（Exa）；
+2. 161+ 已知站点 / 分享短链 → `opencli <site>`（或 `fstack web fetch --via opencli`）；
+3. 自研前端 App / React SPA 调试 / OpenCLI 未覆盖站点交互 → `fstack browser`（底层 `@playwright/cli`）：
+   - 先 `fstack browser inspect <url>` **1 次**拿到精简交互树 + console error + 失败请求（勿分 4 步调 open/snapshot/console/requests）；
+   - 多步表单 / 状态流转 / 列表提取用 `fstack browser run`（`run-code`）**1 次跑完**，勿逐点来回；React 受控输入用 `fill()` / `type()`，勿用 JS 改 `.value`；
+   - 网络抓包 / 请求体查看 / 路由 Mock 用 `fstack browser network`（`list` / `show <idx>` / `mock <pattern>`）；每次改动 `browser` 能力或相关 skill 后必须运行 `npm test && npm run eval:browser`。

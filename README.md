@@ -31,6 +31,8 @@ node ~/.agents/skills/fstack/bin/fstack.mjs doctor --fix
 | `bm` | `fstack bm` · `fstack/bm` | [capabilities/bm/README.md](capabilities/bm/README.md) |
 | `session` | `fstack session` · `fstack/session` | [capabilities/session/schema.md](capabilities/session/schema.md) |
 | `web` | `fstack web` · `fstack/web` | [capabilities/web/README.md](capabilities/web/README.md) |
+| `browser` | `fstack browser` · `fstack/browser` | [capabilities/browser/README.md](capabilities/browser/README.md) |
+| `px0` | `fstack px0` · `fstack/px0` | [capabilities/px0/README.md](capabilities/px0/README.md) |
 | `cpr` | `fstack cpr` · `fstack/cpr` | [capabilities/cpr/README.md](capabilities/cpr/README.md) |
 | `dashboard` | `fstack dashboard` · `fstack/dashboard` | [capabilities/dashboard/README.md](capabilities/dashboard/README.md) |
 | `jobs` | `fstack jobs` · `fstack/jobs` | [capabilities/jobs/README.md](capabilities/jobs/README.md) |
@@ -54,6 +56,10 @@ EOF
 ```bash
 npm test
 ```
+
+## 设计备忘
+
+- [有状态 Eval 与浏览器中继（Hold 备忘）](docs/stateful-eval-and-browser.md)
 
 ## 许可与致谢
 

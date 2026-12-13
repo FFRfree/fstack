@@ -31,6 +31,8 @@
     "./cpr": "./capabilities/cpr/index.mjs",
     "./dashboard": "./capabilities/dashboard/server.mjs",
     "./paseo": "./capabilities/paseo/paseo.mjs",
+    "./browser": "./capabilities/browser/browser.mjs",
+    "./px0": "./capabilities/px0/px0.mjs",
     "./ops": "./capabilities/ops/index.mjs",
     "./capabilities/*": "./capabilities/*"
   },
@@ -38,6 +40,9 @@
     "fstack": "./bin/fstack.mjs"
   },
   "scripts": {
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "eval:browser": "node evals/browser/run-browser-evals.mjs",
+    "eval:px0": "node evals/px0/run-px0-evals.mjs",
+    "evals": "npm run eval:browser && npm run eval:px0"
   }
 }

@@ -72,6 +72,21 @@ const DEFAULT_CONFIG = {
     hook_url: '',
     secret_file: '',
   },
+  browser: {
+    command: 'playwright-cli',
+    browser: '',
+    headed: false,
+    allow_local: true,
+    idle_timeout_ms: 1800000,
+    timeout_ms: 30000,
+    default_session: 'default',
+    snapshot: { depth: 6, max_lines: 120, max_chars: 6000 },
+  },
+  px0: {
+    local_url: 'http://127.0.0.1:8423',
+    public_url: '',
+    timeout_ms: 5000,
+  },
 };
 
 export function userHomeDir(env = process.env) {

@@ -22,6 +22,8 @@ const SUBCOMMANDS = {
   cpr: ['cpr/router.mjs', 'runCprCli'],
   dashboard: ['dashboard/server.mjs', 'runDashboardCli'],
   paseo: ['paseo/paseo.mjs', 'runPaseoCli'],
+  browser: ['browser/browser.mjs', 'runBrowserCli'],
+  px0: ['px0/px0.mjs', 'runPx0Cli'],
 };
 
 let fstackHookRegistered = false;
@@ -113,7 +115,7 @@ function printHelp() {
     '  fstack -e "<code>" [args...]        Evaluate inline ESM code with `fstack` available',
     '',
     'Commands:',
-    '  doctor | link | bm | session | web | wecom | events | jobs | cpr | dashboard | paseo',
+    '  doctor | link | bm | session | web | browser | px0 | wecom | events | jobs | cpr | dashboard | paseo',
   ].join('\n') + '\n');
 }
 

@@ -96,7 +96,7 @@ test('runDoctor passes cleanly in minimal unconfigured $FSTACK_HOME (all optiona
     const report = await runDoctor({ env, fix: false });
     assert.equal(report.checks.find((c) => c.name === 'home').status, 'WARN');
     assert.equal(report.checks.find((c) => c.name === 'links').status, 'FAIL');
-    for (const cap of ['web.exa', 'web.opencli', 'bm', 'session', 'wecom']) {
+    for (const cap of ['web.exa', 'web.opencli', 'bm', 'session', 'wecom', 'browser']) {
       assert.equal(report.checks.find((c) => c.name === cap).status, 'SKIP');
     }
 
@@ -104,7 +104,7 @@ test('runDoctor passes cleanly in minimal unconfigured $FSTACK_HOME (all optiona
     assert.equal(fixedReport.ok, true);
     assert.equal(fixedReport.checks.find((c) => c.name === 'home').status, 'OK');
     assert.equal(fixedReport.checks.find((c) => c.name === 'links').status, 'OK');
-    for (const cap of ['web.exa', 'web.opencli', 'bm', 'session', 'wecom']) {
+    for (const cap of ['web.exa', 'web.opencli', 'bm', 'session', 'wecom', 'browser']) {
       assert.equal(fixedReport.checks.find((c) => c.name === cap).status, 'SKIP');
     }
 
@@ -131,7 +131,7 @@ test('runDoctor checks enabled capabilities with mocked external dependencies', 
     fs.writeFileSync(
       path.join(fstackHome, 'config.json'),
       JSON.stringify({
-        capabilities: { web: { exa: true, opencli: true }, bm: true, session: true, wecom: true },
+        capabilities: { web: { exa: true, opencli: true }, bm: true, session: true, wecom: true, browser: true },
         expose_playbooks: ['doctor'],
         bm: { command: fakeBm },
         session: { db_path: dbPath },
@@ -143,14 +143,16 @@ test('runDoctor checks enabled capabilities with mocked external dependencies', 
       env: { HOME: home, FSTACK_HOME: fstackHome, PATH: process.env.PATH },
       fix: true,
       deps: {
-        findExecutable: (cmd) => (cmd === 'opencli' ? '/usr/bin/opencli' : (cmd === fakeBm ? fakeBm : null)),
-        runCmd: () => ({ ok: true, stdout: '[OK] Connectivity: connected', stderr: '', code: 0 }),
+        findExecutable: (cmd) => (cmd === 'opencli' ? '/usr/bin/opencli' : (cmd === 'playwright-cli' ? '/usr/bin/playwright-cli' : (cmd === fakeBm ? fakeBm : null))),
+        runCmd: (_cmd, args) => (args?.[0] === '--version'
+          ? { ok: true, stdout: '0.1.26\n', stderr: '', code: 0 }
+          : { ok: true, stdout: '[OK] Connectivity: connected', stderr: '', code: 0 }),
         openSqliteReadOnly: async () => ({ sessions: 42 }),
         checkHttp: async () => ({ ok: true, status: 200 }),
       },
     });
     assert.equal(report.ok, true);
-    for (const name of ['node', 'home', 'links', 'web.exa', 'web.opencli', 'bm', 'session', 'wecom']) {
+    for (const name of ['node', 'home', 'links', 'web.exa', 'web.opencli', 'bm', 'session', 'wecom', 'browser']) {
       assert.equal(report.checks.find((c) => c.name === name).status, 'OK', `${name} should be OK`);
     }
   } finally {

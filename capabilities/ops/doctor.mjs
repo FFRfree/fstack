@@ -451,6 +451,56 @@ export async function runDoctor({
     }
   }
 
+  // 14. browser
+  if (!isCapabilityEnabled(config, 'browser', false)) {
+    checks.push(skipCheck(config, 'browser'));
+  } else {
+    const cmd = config.browser?.command || 'playwright-cli';
+    const browserBin = findBin(cmd, env);
+    if (!browserBin) {
+      checks.push({
+        name: 'browser',
+        status: 'FAIL',
+        detail: `"${cmd}" not found in PATH (npm install -g @playwright/cli or set capabilities.browser=false)`,
+      });
+    } else {
+      const res = runCmd(browserBin, ['--version'], 5000);
+      if (!res.ok) {
+        checks.push({
+          name: 'browser',
+          status: 'FAIL',
+          detail: `${cmd} --version failed (${res.stderr.trim() || `exit ${res.code}`})`,
+        });
+      } else {
+        const rawVer = res.stdout.trim().split(/\r?\n/).pop() || '';
+        const verLabel = rawVer ? `v${rawVer.replace(/^v/i, '')}` : 'ok';
+        const engine = config.browser?.browser || 'auto';
+        const rootNote = typeof process.getuid === 'function' && process.getuid() === 0 ? ', root no-sandbox' : '';
+        checks.push({
+          name: 'browser',
+          status: 'OK',
+          detail: `${browserBin} (${verLabel}, ${engine}${rootNote})`,
+        });
+      }
+    }
+  }
+
+  // 15. px0
+  if (!isCapabilityEnabled(config, 'px0', false)) {
+    checks.push(skipCheck(config, 'px0'));
+  } else {
+    const localUrl = String(config.px0?.local_url || 'http://127.0.0.1:8423').trim().replace(/\/+$/, '');
+    const publicUrl = String(config.px0?.public_url || '').trim().replace(/\/+$/, '');
+    const httpRes = await checkHttp(`${localUrl}/api/wb/state`);
+    checks.push({
+      name: 'px0',
+      status: httpRes.ok ? 'OK' : 'FAIL',
+      detail: httpRes.ok
+        ? `${localUrl}/api/wb/state (HTTP ${httpRes.status}${publicUrl ? `, public=${publicUrl}` : ''})`
+        : `${localUrl}/api/wb/state unreachable: ${httpRes.error || `HTTP ${httpRes.status}`} (check px0 service or set capabilities.px0=false)`,
+    });
+  }
+
   const ok = !checks.some((c) => c.status === 'FAIL');
   return { ok, home: fstackHome, fixed, checks };
 }

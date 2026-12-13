@@ -7,6 +7,7 @@ This repository includes adapted engineering principles and playbooks from the f
    - Included in:
      - `principles/` (`attack-the-premise.md`, `encode-lessons-in-structure.md`, `fix-root-causes.md`, `foundational-thinking.md`, `guard-the-context-window.md`, `laziness-protocol.md`, `minimize-reader-load.md`, `prove-it-works.md`, `redesign-from-first-principles.md`, `subtract-before-you-add.md`, `test-behavior-not-implementation.md`)
      - `playbooks/pstack-bug-fix/`
+     - `playbooks/pstack-in-your-own-words/`
      - `playbooks/pstack-investigate/`
      - `playbooks/pstack-unslop/`
 

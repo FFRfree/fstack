@@ -1,8 +1,43 @@
 /**
  * Unified programmatic SDK facade for fstack.
- * Enables single-roundtrip composition via `import { session, bm, web, wecom, events, jobs, cpr, dashboard, paseo, ops, env } from 'fstack'`.
+ * Enables single-roundtrip composition via `import { session, bm, web, browser, px0, wecom, events, jobs, cpr, dashboard, paseo, ops, env } from 'fstack'`.
  * Every namespace carries a non-enumerable `.atoms` property exposing L1 primitives without altering Object.keys().
  */
+import {
+  BrowserError,
+  assertBrowserUrl,
+  browserClose,
+  browserCmd,
+  browserInspect,
+  browserNetwork,
+  browserOpen,
+  browserRun,
+  browserScreenshot,
+  browserSessions,
+  browserSnapshot,
+  buildPlaywrightEnv,
+  compactSnapshotText,
+  parseConsoleIssues,
+  parseFailedRequests,
+  parseRequestsList,
+  resolveBrowserConfig,
+  runBrowserCli,
+  runPlaywrightCli,
+  unwrapRunCodeResult,
+} from './capabilities/browser/browser.mjs';
+import {
+  Px0Error,
+  buildPx0Url,
+  parseTargetSpec,
+  px0Open,
+  px0State,
+  px0Stop,
+  px0Url,
+  requestWorkbench,
+  resolvePx0Config,
+  resolveWorkspaceTarget,
+  runPx0Cli,
+} from './capabilities/px0/px0.mjs';
 import {
   EDIT_OPS,
   appendSectionLine,
@@ -535,6 +570,133 @@ export const paseo = attachAtoms({
   archive: paseoArchive,
 });
 
+export const browser = attachAtoms({
+  open(urlOrOpts, opts = {}) {
+    const merged = typeof urlOrOpts === 'string'
+      ? { ...opts, url: urlOrOpts }
+      : { ...opts, ...urlOrOpts };
+    return browserOpen(merged, merged);
+  },
+  inspect(urlOrOpts, opts = {}) {
+    const merged = typeof urlOrOpts === 'string'
+      ? { ...opts, url: urlOrOpts }
+      : { ...opts, ...urlOrOpts };
+    return browserInspect(merged, merged);
+  },
+  run(sessionOrOpts, codeOrOpts, opts = {}) {
+    let merged;
+    if (sessionOrOpts !== null && typeof sessionOrOpts === 'object' && !Array.isArray(sessionOrOpts)) {
+      const extra = (codeOrOpts !== null && typeof codeOrOpts === 'object' && !Array.isArray(codeOrOpts)) ? codeOrOpts : opts;
+      merged = { ...extra, ...sessionOrOpts };
+    } else if (codeOrOpts !== null && typeof codeOrOpts === 'object' && !Array.isArray(codeOrOpts)) {
+      merged = { ...opts, ...codeOrOpts, session: sessionOrOpts };
+    } else if (codeOrOpts === undefined) {
+      merged = { ...opts, code: sessionOrOpts };
+    } else {
+      merged = { ...opts, session: sessionOrOpts, code: codeOrOpts };
+    }
+    return browserRun(merged, merged);
+  },
+  snapshot(sessionOrOpts = {}, opts = {}) {
+    const merged = typeof sessionOrOpts === 'string'
+      ? { ...opts, session: sessionOrOpts }
+      : { ...opts, ...sessionOrOpts };
+    return browserSnapshot(merged, merged);
+  },
+  screenshot(sessionOrOpts = {}, opts = {}) {
+    const merged = typeof sessionOrOpts === 'string'
+      ? { ...opts, session: sessionOrOpts }
+      : { ...opts, ...sessionOrOpts };
+    return browserScreenshot(merged, merged);
+  },
+  close(sessionOrOpts = {}, opts = {}) {
+    const merged = typeof sessionOrOpts === 'string'
+      ? { ...opts, session: sessionOrOpts }
+      : { ...opts, ...sessionOrOpts };
+    return browserClose(merged, merged);
+  },
+  sessions(opts = {}) {
+    return browserSessions(opts, opts);
+  },
+  network(sessionOrOpts = {}, opts = {}) {
+    const merged = typeof sessionOrOpts === 'string'
+      ? { ...opts, session: sessionOrOpts }
+      : { ...opts, ...sessionOrOpts };
+    return browserNetwork(merged, merged);
+  },
+  cmd(sessionOrOpts, argsOrOpts, opts = {}) {
+    let merged;
+    if (Array.isArray(sessionOrOpts)) {
+      const extra = (argsOrOpts !== null && typeof argsOrOpts === 'object' && !Array.isArray(argsOrOpts)) ? argsOrOpts : opts;
+      merged = { ...extra, args: sessionOrOpts };
+    } else if (sessionOrOpts !== null && typeof sessionOrOpts === 'object') {
+      const extra = (argsOrOpts !== null && typeof argsOrOpts === 'object' && !Array.isArray(argsOrOpts)) ? argsOrOpts : opts;
+      merged = { ...extra, ...sessionOrOpts };
+    } else if (Array.isArray(argsOrOpts)) {
+      merged = { ...opts, session: sessionOrOpts, args: argsOrOpts };
+    } else if (argsOrOpts !== null && typeof argsOrOpts === 'object') {
+      merged = { ...opts, ...argsOrOpts, session: sessionOrOpts };
+    } else if (typeof argsOrOpts === 'string') {
+      merged = { ...opts, session: sessionOrOpts, args: [argsOrOpts] };
+    } else {
+      merged = { ...opts, args: sessionOrOpts ? [sessionOrOpts] : [] };
+    }
+    return browserCmd(merged, merged);
+  },
+}, {
+  BrowserError,
+  resolveBrowserConfig,
+  buildPlaywrightEnv,
+  assertBrowserUrl,
+  unwrapRunCodeResult,
+  compactSnapshotText,
+  parseConsoleIssues,
+  parseFailedRequests,
+  parseRequestsList,
+  runPlaywrightCli,
+  open: browserOpen,
+  inspect: browserInspect,
+  run: browserRun,
+  snapshot: browserSnapshot,
+  screenshot: browserScreenshot,
+  network: browserNetwork,
+  close: browserClose,
+  sessions: browserSessions,
+  cmd: browserCmd,
+  runBrowserCli,
+});
+
+export const px0 = attachAtoms({
+  url(targetOrOpts, opts = {}) {
+    return px0Url(targetOrOpts, opts);
+  },
+  open(targetOrOpts, opts = {}) {
+    return px0Open(targetOrOpts, opts);
+  },
+  ls(opts = {}) {
+    return px0State(opts);
+  },
+  state(opts = {}) {
+    return px0State(opts);
+  },
+  stop(idOrOpts, opts = {}) {
+    return px0Stop(idOrOpts, opts);
+  },
+}, {
+  Px0Error,
+  resolvePx0Config,
+  parseTargetSpec,
+  resolveWorkspaceTarget,
+  buildPx0Url,
+  requestWorkbench,
+  url: px0Url,
+  open: px0Open,
+  ls: px0State,
+  state: px0State,
+  stop: px0Stop,
+  runPx0Cli,
+});
+
 export const ops = attachAtoms({
   doctor(opts = {}) {
     return runDoctor(opts);
@@ -574,6 +736,8 @@ export default {
   cpr,
   dashboard,
   paseo,
+  browser,
+  px0,
   ops,
   env,
 };

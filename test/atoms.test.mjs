@@ -20,7 +20,7 @@ import { ensureSessionsSchema } from '../capabilities/session/schema.mjs';
 import { listSessions, openSessionsReadOnly, queryParts, queryTurns, searchSessions } from '../capabilities/session/session.mjs';
 import { fetchViaOpencli, runWebCli, webSearch } from '../capabilities/web/web.mjs';
 import { postWecomPayload, pushWecom, runWecomCli } from '../capabilities/wecom/send.mjs';
-import { bm, cpr, dashboard, events, jobs, ops, paseo, session, web, wecom } from '../index.mjs';
+import { bm, browser, cpr, dashboard, events, jobs, ops, paseo, px0, session, web, wecom } from '../index.mjs';
 
 const execFileAsync = promisify(execFile);
 const BIN_PATH = path.join(REPO_ROOT, 'bin', 'fstack.mjs');
@@ -30,7 +30,7 @@ function makeTmpDir() {
 }
 
 test('facades expose frozen non-enumerable .atoms without polluting Object.keys()', () => {
-  for (const ns of [session, bm, web, wecom, events, jobs, cpr, dashboard, paseo, ops]) {
+  for (const ns of [session, bm, web, wecom, events, jobs, cpr, dashboard, paseo, browser, px0, ops]) {
     assert.equal(Object.keys(ns).includes('atoms'), false);
     assert.equal(typeof ns.atoms, 'object');
     assert.equal(Object.isFrozen(ns.atoms), true);
@@ -46,6 +46,11 @@ test('facades expose frozen non-enumerable .atoms without polluting Object.keys(
   assert.equal(typeof jobs.atoms.composeJobPrompt, 'function');
   assert.equal(typeof cpr.atoms.createStreamCollector, 'function');
   assert.equal(typeof dashboard.atoms.queryCprTurns, 'function');
+  assert.equal(typeof browser.atoms.runPlaywrightCli, 'function');
+  assert.equal(typeof browser.atoms.assertBrowserUrl, 'function');
+  assert.equal(typeof browser.atoms.compactSnapshotText, 'function');
+  assert.equal(typeof px0.atoms.resolveWorkspaceTarget, 'function');
+  assert.equal(typeof px0.atoms.buildPx0Url, 'function');
   assert.equal(typeof ops.atoms.inspectLink, 'function');
 });
 
@@ -139,11 +144,11 @@ test('fstack semantic subpath imports and CLI edge cases work from unrelated cwd
   }
 });
 
-test('capability gates block disabled web, bm, session, events, jobs, cpr, dashboard (#5)', async () => {
+test('capability gates block disabled web, bm, session, events, jobs, cpr, dashboard, browser, px0 (#5)', async () => {
   const dir = makeTmpDir();
   try {
     fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({
-      capabilities: { web: false, bm: false, session: false, events: false, jobs: false, cpr: false, dashboard: false },
+      capabilities: { web: false, bm: false, session: false, events: false, jobs: false, cpr: false, dashboard: false, browser: false, px0: false },
     }));
 
     await assert.rejects(() => webSearch({ query: 'test' }, { homeDir: dir, env: { EXA_API_KEY: 'x' } }), /disabled/);
@@ -153,6 +158,8 @@ test('capability gates block disabled web, bm, session, events, jobs, cpr, dashb
     await assert.rejects(() => jobs.list({ homeDir: dir, env: {} }), /disabled/);
     assert.throws(() => resolveCprConfig({ homeDir: dir, env: {} }), /disabled/);
     assert.throws(() => dashboard.config({ homeDir: dir, env: {} }), /disabled/);
+    await assert.rejects(() => browser.sessions({ homeDir: dir, env: {} }), /disabled/);
+    await assert.rejects(() => px0.ls({ homeDir: dir, env: {} }), /disabled/);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
