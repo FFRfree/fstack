@@ -29,7 +29,7 @@ node ~/.agents/skills/fstack/bin/fstack.mjs doctor --fix
 | 能力 | CLI / 子路径 | 说明文档 |
 |---|---|---|
 | `bm` | `fstack bm` · `fstack/bm` | [capabilities/bm/README.md](capabilities/bm/README.md) |
-| `session` | `fstack session` · `fstack/session` | [capabilities/session/schema.md](capabilities/session/schema.md) |
+| `session` | `fstack session` · `fstack/session` | [capabilities/session/README.md](capabilities/session/README.md) · [schema.md](capabilities/session/schema.md) |
 | `web` | `fstack web` · `fstack/web` | [capabilities/web/README.md](capabilities/web/README.md) |
 | `browser` | `fstack browser` · `fstack/browser` | [capabilities/browser/README.md](capabilities/browser/README.md) |
 | `px0` | `fstack px0` · `fstack/px0` | [capabilities/px0/README.md](capabilities/px0/README.md) |

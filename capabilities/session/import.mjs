@@ -95,7 +95,7 @@ function pickDshGeneration(sessionDir) {
   return best;
 }
 
-function contentToParts(content, textType) {
+function contentToParts(content, textType, { skipToolCalls = false } = {}) {
   const parts = [];
   if (typeof content === 'string') {
     if (content.length > 0) parts.push({ type: textType, text: content });
@@ -114,6 +114,9 @@ function contentToParts(content, textType) {
     } else if (type === 'reasoning' || type === 'thinking') {
       const text = item.text ?? item.thinking;
       if (typeof text === 'string' && text.length > 0) parts.push({ type: 'reasoning', text });
+    } else if (skipToolCalls && type === 'tool-call') {
+      // Canonical tool_call parts are recorded by DSH `tool/call` events.
+      continue;
     } else {
       parts.push({ type: 'other', text: JSON.stringify(item) });
     }
@@ -163,6 +166,9 @@ export function syncFromDsh(db, { root, rebuild = false, logger = console } = {}
   const updateTurnUsage = db.prepare(
     'UPDATE turns SET prompt_tokens = ?, completion_tokens = ?, cache_tokens = ?, cache_write_tokens = ? WHERE id = ?',
   );
+  const updateTurnTiming = db.prepare('UPDATE turns SET ms = COALESCE(?, ms), ttft_ms = COALESCE(?, ttft_ms) WHERE id = ?');
+  const updateTurnStatus = db.prepare('UPDATE turns SET status = ?, error_kind = ?, meta_json = ? WHERE id = ?');
+  const lastTurnForDshTurn = db.prepare('SELECT id, meta_json FROM turns WHERE source_session_id = ? AND native_turn_id LIKE ? ORDER BY seq DESC LIMIT 1');
   const turnMetaOf = db.prepare('SELECT meta_json FROM turns WHERE id = ?');
   const nextMessageSeq = db.prepare('SELECT COALESCE(MAX(seq), -1) + 1 AS seq FROM messages WHERE turn_id = ?');
   const insertMessage = db.prepare(`
@@ -192,9 +198,10 @@ export function syncFromDsh(db, { root, rebuild = false, logger = console } = {}
     return Number(inserted.lastInsertRowid);
   };
 
-  const appendMessage = (turnId, role, toolCallId, origin, parts, dshSeq) => {
+  const appendMessage = (turnId, role, toolCallId, origin, parts, dshSeq, extraMeta = null) => {
     const seqRow = nextMessageSeq.get(turnId);
-    const inserted = insertMessage.run(turnId, Number(seqRow.seq), role, toolCallId, origin, JSON.stringify({ dsh_seq: dshSeq }));
+    const msgMeta = extraMeta ? { dsh_seq: dshSeq, ...extraMeta } : { dsh_seq: dshSeq };
+    const inserted = insertMessage.run(turnId, Number(seqRow.seq), role, toolCallId, origin, JSON.stringify(msgMeta));
     const messageId = Number(inserted.lastInsertRowid);
     stat.messages_added += 1;
     parts.forEach((p, idx) => {
@@ -221,6 +228,13 @@ export function syncFromDsh(db, { root, rebuild = false, logger = console } = {}
       ON CONFLICT(kind, root) DO UPDATE SET last_scan_at = excluded.last_scan_at
       RETURNING id`).get(root, startedAt);
     const sourceId = Number(sourceRow.id);
+    const knownByGenKey = new Set();
+    if (!rebuild) {
+      for (const row of db.prepare('SELECT meta_json FROM source_sessions WHERE source_id = ?').all(sourceId)) {
+        const k = strOrNull(parseMeta(row.meta_json).gen_key);
+        if (k) knownByGenKey.add(k);
+      }
+    }
 
     for (const project of fs.readdirSync(root).sort()) {
       const projectDir = path.join(root, project);
@@ -245,6 +259,10 @@ export function syncFromDsh(db, { root, rebuild = false, logger = console } = {}
           continue;
         }
         const genKey = `${generation.file}:${fileStat.size}:${Math.round(fileStat.mtimeMs)}`;
+        if (!rebuild && knownByGenKey.has(genKey)) {
+          stat.skipped_sessions += 1;
+          continue;
+        }
         let text;
         try {
           const raw = fs.readFileSync(generation.file);
@@ -340,6 +358,7 @@ export function syncFromDsh(db, { root, rebuild = false, logger = console } = {}
         let appliedThrough = cursor;
         let stopped = false;
         let open = null;
+        const stepStarts = new Map();
 
         for (const line of lines.slice(1)) {
           let ev;
@@ -349,17 +368,25 @@ export function syncFromDsh(db, { root, rebuild = false, logger = console } = {}
             continue;
           }
           const seq = Number(ev.seq);
-          if (!Number.isFinite(seq) || seq <= appliedThrough) continue;
+          if (!Number.isFinite(seq)) continue;
           const time = Number(ev.time) || 0;
           const data = asRecord(ev.data);
           const evTurn = numOrNull(data.turn);
           const evStep = numOrNull(data.step);
+
+          if (seq <= appliedThrough) {
+            if (ev.type === 'step/start' && evTurn !== null && evStep !== null && time > 0) {
+              stepStarts.set(`${evTurn}/${evStep}`, time);
+            }
+            continue;
+          }
 
           switch (ev.type) {
             case 'step/start': {
               if (evTurn === null || evStep === null) { stopped = true; break; }
               const turnId = ensureTurn(evTurn, evStep, time, sourceSessionId);
               open = { nativeTurnId: `${evTurn}/${evStep}`, turnId };
+              if (time > 0) stepStarts.set(open.nativeTurnId, time);
               break;
             }
             case 'request/context': {
@@ -404,13 +431,14 @@ export function syncFromDsh(db, { root, rebuild = false, logger = console } = {}
             }
             case 'assistant/message': {
               if (evTurn === null || evStep === null) { stopped = true; break; }
-              let turnId = open && open.nativeTurnId === `${evTurn}/${evStep}` ? open.turnId : null;
+              const nativeTurnId = `${evTurn}/${evStep}`;
+              let turnId = open && open.nativeTurnId === nativeTurnId ? open.turnId : null;
               if (turnId === null) {
                 turnId = ensureTurn(evTurn, evStep, time, sourceSessionId);
-                open = { nativeTurnId: `${evTurn}/${evStep}`, turnId };
+                open = { nativeTurnId, turnId };
               }
               const msg = asRecord(data.message);
-              appendMessage(turnId, 'assistant', null, 'response', contentToParts(msg.content, 'text'), seq);
+              appendMessage(turnId, 'assistant', null, 'response', contentToParts(msg.content, 'text', { skipToolCalls: true }), seq);
               const u = asRecord(data.usage);
               const pTok = numOrNull(u.inputTokens);
               const cTok = numOrNull(u.outputTokens);
@@ -418,6 +446,13 @@ export function syncFromDsh(db, { root, rebuild = false, logger = console } = {}
               const cwTok = numOrNull(u.cacheWriteTokens);
               if (pTok !== null || cTok !== null || crTok !== null || cwTok !== null) {
                 updateTurnUsage.run(pTok, cTok, crTok, cwTok, turnId);
+              }
+              const startMs = stepStarts.get(nativeTurnId);
+              if (startMs && Array.isArray(data.stream)) {
+                const firstChunk = data.stream.find((c) => numOrNull(c?.time) !== null);
+                if (firstChunk && Number(firstChunk.time) >= startMs) {
+                  updateTurnTiming.run(null, Number(firstChunk.time) - startMs, turnId);
+                }
               }
               break;
             }
@@ -440,7 +475,47 @@ export function syncFromDsh(db, { root, rebuild = false, logger = console } = {}
                 : open.turnId;
               const msg = asRecord(data.message);
               const callId = strOrNull(msg.toolCallId) ?? strOrNull(asRecord(msg.source).callId);
-              appendMessage(turnId, 'tool', callId, 'request', contentToParts(msg.content, 'tool_result'), seq);
+              const errObj = asRecord(data.error);
+              const errText = strOrNull(errObj.message) ?? strOrNull(errObj.code) ?? strOrNull(errObj.name)
+                ?? (typeof data.error === 'string' && data.error ? data.error : null);
+              const isError = msg.isError === true || Boolean(errText);
+              const partMeta = isError ? { isError: true, ...(errText ? { error: errText } : {}) } : undefined;
+              const parts = contentToParts(msg.content, 'tool_result').map((p) => (
+                partMeta && p.type === 'tool_result' ? { ...p, meta: { ...(p.meta || {}), ...partMeta } } : p
+              ));
+              if (parts.length === 0 && partMeta) {
+                parts.push({ type: 'tool_result', text: errText || '', meta: partMeta });
+              }
+              appendMessage(turnId, 'tool', callId, 'request', parts, seq, partMeta ?? null);
+              break;
+            }
+            case 'step/end': {
+              if (evTurn === null || evStep === null) break;
+              const key = `${evTurn}/${evStep}`;
+              const startMs = stepStarts.get(key);
+              if (startMs && time >= startMs) {
+                const row = findTurnByNative.get(sourceSessionId, key);
+                if (row) updateTurnTiming.run(time - startMs, null, Number(row.id));
+              }
+              break;
+            }
+            case 'turn/end': {
+              if (evTurn === null) break;
+              const reason = asRecord(data.reason);
+              const kind = strOrNull(reason.kind);
+              if (kind && kind !== 'completed') {
+                const turnRow = (open && open.nativeTurnId.startsWith(`${evTurn}/`))
+                  ? { id: open.turnId, meta_json: turnMetaOf.get(open.turnId)?.meta_json }
+                  : lastTurnForDshTurn.get(sourceSessionId, `${evTurn}/%`);
+                if (turnRow) {
+                  const errObj = asRecord(reason.error);
+                  const errKind = strOrNull(errObj.code) ?? strOrNull(errObj.name) ?? kind;
+                  const errMsg = strOrNull(errObj.message);
+                  const tMeta = parseMeta(turnRow.meta_json);
+                  if (errMsg) tMeta.error = errMsg;
+                  updateTurnStatus.run(kind === 'error' ? 'error' : kind, errKind, JSON.stringify(tMeta), Number(turnRow.id));
+                }
+              }
               break;
             }
             default:
@@ -502,6 +577,19 @@ export function extractUserText(raw) {
   return m ? m[1].trim() : raw;
 }
 
+function extractSystemTitle(raw, agentName = null) {
+  if (typeof raw !== 'string' || !raw.trim()) return null;
+  const tagMatch = /<SYSTEM_MESSAGE>\s*([\s\S]*?)\s*<\/SYSTEM_MESSAGE>/.exec(raw);
+  let body = (tagMatch ? tagMatch[1] : raw).trim();
+  const contentIdx = body.indexOf('content=');
+  if (contentIdx >= 0) body = body.slice(contentIdx + 'content='.length).trim();
+  const stripped = body.replace(/^Read\s+\S+(?:\s+and\s+\S+)*\s+before anything else\.?\s*/i, '').trim();
+  const clean = (stripped || body).replace(/\s+/g, ' ').trim();
+  if (!clean) return null;
+  const prefix = agentName ? `[${agentName}] ` : '';
+  return `${prefix}${clean}`.slice(0, 56);
+}
+
 function parseWorkspaceCwd(rawUris) {
   if (typeof rawUris !== 'string' || !rawUris.trim()) return null;
   try {
@@ -527,10 +615,17 @@ function readAntigravitySummaries(root) {
     try { db = new DatabaseSync(dbPath, { readOnly: true }); } catch { db = new DatabaseSync(dbPath); }
     const tables = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map((r) => r.name));
     if (tables.has('conversation_summaries')) {
-      for (const r of db.prepare('SELECT conversation_id, title, workspace_uris, parent_conversation_id FROM conversation_summaries').all()) {
+      const cols = new Set(db.prepare('PRAGMA table_info(conversation_summaries)').all().map((c) => c.name));
+      const agentSel = cols.has('agent_name') ? ', agent_name' : ', NULL AS agent_name';
+      for (const r of db.prepare(`SELECT conversation_id, title, workspace_uris, parent_conversation_id${agentSel} FROM conversation_summaries`).all()) {
         const id = strOrNull(r.conversation_id);
         if (!id) continue;
-        result.set(id, { title: strOrNull(r.title), cwd: parseWorkspaceCwd(r.workspace_uris), parentNativeId: strOrNull(r.parent_conversation_id) });
+        result.set(id, {
+          title: strOrNull(r.title),
+          cwd: parseWorkspaceCwd(r.workspace_uris),
+          parentNativeId: strOrNull(r.parent_conversation_id),
+          agentName: strOrNull(r.agent_name),
+        });
       }
     }
     if (tables.has('conversation_parents')) {
@@ -733,11 +828,16 @@ export function syncFromAntigravity(db, { root, rebuild = false, logger = consol
 
       let sessionModel = generationChanged ? null : strOrNull(existing?.model);
       let firstUserText = null;
+      let firstSystemText = null;
       let prevToolCalls = [];
       let genericOffset = 0;
       let pending = [];
       let appliedThrough = cursor;
       let stopped = false;
+      const lastTurnRow = generationChanged
+        ? null
+        : db.prepare('SELECT id FROM turns WHERE source_session_id = ? ORDER BY seq DESC LIMIT 1').get(sourceSessionId);
+      let lastTurnId = lastTurnRow ? Number(lastTurnRow.id) : null;
 
       for (const ev of events) {
         const stepIndex = numOrNull(ev.step_index);
@@ -747,6 +847,8 @@ export function syncFromAntigravity(db, { root, rebuild = false, logger = consol
         if (stepIndex <= cursor) {
           if (type === 'USER_INPUT' && firstUserText === null && typeof ev.content === 'string') {
             firstUserText = extractUserText(ev.content);
+          } else if (type === 'SYSTEM_MESSAGE' && firstSystemText === null && typeof ev.content === 'string') {
+            firstSystemText = ev.content;
           } else if (type === 'PLANNER_RESPONSE') {
             prevToolCalls = toolCallsFromRow(ev.tool_calls, stepIndex);
             genericOffset = 0;
@@ -765,9 +867,16 @@ export function syncFromAntigravity(db, { root, rebuild = false, logger = consol
           });
         } else if (type === 'SYSTEM_MESSAGE') {
           const text = typeof ev.content === 'string' ? ev.content : '';
+          if (firstSystemText === null && text.length > 0) firstSystemText = text;
           pending.push({
             role: 'system', name: null, toolCallId: null, origin: 'request', stepIndex,
             parts: text.length > 0 ? [{ type: 'text', text }] : [],
+          });
+        } else if (type === 'ERROR_MESSAGE') {
+          const errText = (typeof ev.error === 'string' && ev.error) ? ev.error : (typeof ev.content === 'string' ? ev.content : '');
+          pending.push({
+            role: 'system', name: null, toolCallId: null, origin: 'response', stepIndex, isError: true,
+            parts: errText.length > 0 ? [{ type: 'text', text: `[error] ${errText}` }] : [],
           });
         } else if (type === 'GENERIC') {
           const matched = genericOffset < prevToolCalls.length ? prevToolCalls[genericOffset] : undefined;
@@ -790,7 +899,8 @@ export function syncFromAntigravity(db, { root, rebuild = false, logger = consol
           const model = strOrNull(ev.model) ?? sessionModel;
           if (model) sessionModel = model;
           const nativeTurnId = `step/${stepIndex}`;
-          if (!findTurnByNative.get(sourceSessionId, nativeTurnId)) {
+          const existingTurn = findTurnByNative.get(sourceSessionId, nativeTurnId);
+          if (!existingTurn) {
             const seqRow = nextTurnSeq.get(sourceSessionId);
             const ts = (ev.created_at ? Date.parse(ev.created_at) : NaN) || lastTs;
             const isErr = ev.status === 'ERROR';
@@ -804,6 +914,7 @@ export function syncFromAntigravity(db, { root, rebuild = false, logger = consol
               JSON.stringify(turnMeta),
             );
             const turnId = Number(ins.lastInsertRowid);
+            lastTurnId = turnId;
             stat.turns_added += 1;
             for (const reqMsg of pending) appendMessage(turnId, reqMsg);
             const assistantParts = [];
@@ -814,6 +925,8 @@ export function syncFromAntigravity(db, { root, rebuild = false, logger = consol
               assistantParts.push({ type: 'text', text: ev.error });
             }
             appendMessage(turnId, { role: 'assistant', name: null, toolCallId: null, origin: 'response', stepIndex, parts: assistantParts });
+          } else {
+            lastTurnId = Number(existingTurn.id);
           }
           pending = [];
           prevToolCalls = nextToolCalls;
@@ -823,7 +936,45 @@ export function syncFromAntigravity(db, { root, rebuild = false, logger = consol
         if (stopped) break;
       }
 
-      const title = summary?.title ?? pbtxtTitle ?? (firstUserText ? firstUserText.replace(/\s+/g, ' ').trim().slice(0, 48) : null) ?? strOrNull(existing?.title);
+      const tailEv = events[events.length - 1];
+      const isTerminalTail = Boolean(
+        tailEv
+        && ((tailEv.type === 'GENERIC' && tailEv.status === 'CANCELED')
+          || tailEv.type === 'ERROR_MESSAGE'
+          || tailEv.type === 'CHECKPOINT'),
+      );
+      const isIdle = (Date.now() - fileStat.mtimeMs) >= 60_000;
+      if (!stopped && lastLineStepIndex > appliedThrough && (isTerminalTail || isIdle)) {
+        // Attach trailing tool results to the preceding PLANNER_RESPONSE turn that invoked them.
+        while (pending.length > 0 && pending[0].role === 'tool' && lastTurnId !== null) {
+          appendMessage(lastTurnId, pending.shift());
+        }
+        if (pending.length > 0) {
+          const tailStep = numOrNull(tailEv?.step_index) ?? lastLineStepIndex;
+          const nativeTurnId = `step/${tailStep}`;
+          if (!findTurnByNative.get(sourceSessionId, nativeTurnId)) {
+            const seqRow = nextTurnSeq.get(sourceSessionId);
+            const hasErr = pending.some((m) => m.isError);
+            const ins = insertTurn.run(
+              sourceSessionId, Number(seqRow.seq), nativeTurnId, lastTs, sessionModel,
+              hasErr ? 'error' : 'ok', hasErr ? 'error_message' : null,
+              null, null, null,
+              JSON.stringify({ agy_step: tailStep, trailing: true }),
+            );
+            const turnId = Number(ins.lastInsertRowid);
+            stat.turns_added += 1;
+            for (const reqMsg of pending) appendMessage(turnId, reqMsg);
+          }
+          pending = [];
+        }
+        appliedThrough = lastLineStepIndex;
+      }
+
+      const fallbackUserTitle = firstUserText ? firstUserText.replace(/\s+/g, ' ').trim().slice(0, 48) : null;
+      const fallbackSysTitle = !fallbackUserTitle && firstSystemText
+        ? extractSystemTitle(firstSystemText, summary?.agentName)
+        : null;
+      const title = summary?.title ?? pbtxtTitle ?? fallbackUserTitle ?? fallbackSysTitle ?? strOrNull(existing?.title);
       const cwd = summary?.cwd ?? strOrNull(existing?.cwd);
       const parent = summary?.parentNativeId ?? strOrNull(existing?.parent_native_id);
       const started = (!existing || generationChanged) ? firstTs : (numOrNull(existing.started_at) ?? firstTs);

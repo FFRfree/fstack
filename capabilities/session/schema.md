@@ -14,7 +14,8 @@
 
 ## 查询与导出口径
 
-- **搜索**：所有词元 ≥ 3 字且仅查 `text` 时走 `parts_fts MATCH`（默认全历史，可加 `--since YYYY-MM-DD` 限定）；任一词元 `< 3` 字、查 `tool_result`/`reasoning` 等非 `text` 分片或指定 `--slow` 时自动降级 `LIKE`（默认 90 天热窗，可传 `--all` 或 `--since` 覆盖）。
-- **列表与回放**：`list` 支持 `--limit`（上限 500）与 `--offset`；`show` 默认隐藏 `thinking` 与 `tools`，输出最近 10 轮正文（所有时间按 `config.timezone` 或系统本地时区渲染并附带显式 UTC 偏移）。
+- **搜索**：所有词元 ≥ 3 字且仅查 `text` 时走 `parts_fts MATCH`（默认全历史，可加 `--since`/`--until` 限定）；任一词元 `< 3` 字、查 `tool_result`/`reasoning` 等非 `text` 分片或指定 `--slow` 时自动降级 `LIKE`（默认 90 天热窗，可传 `--all` 或 `--since` 覆盖）。`searchSessions` 同时匹配 `source_sessions.title` 并按会话聚合多条片段。
+- **预算化回放与列表**：`list` / `projects` / `search` / `calls` / `grep` / `stats` 支持 `--project`（`cwd` 过滤，`*` 表示全部）与相对时间窗（`90m` / `36h` / `8d` / `2w` / `YYYY-MM-DD` 本地午夜）。`show` / `transcript` / `export` 支持 `native_id` 唯一前缀；`transcript` 默认 `budget=4000`、`detail=auto`（沿阶梯降级，合并连续只读查找为路径树，超限时从中间向两端丢弃并留锚点）。
+- **工具行为分析**：`calls` 配对 `tool_call` 与 `tool_result`（支持工具名、参数/结果正则、错误过滤）；`grep` 支持跨 `user|assistant|thinking|args|result` 正则检索；`stats --by tool|day|model|tenant|project|session` 按维度聚合调用数与报错数。
 - **导出**：`export <id>` 默认不截断单条消息正文，按 `--tools` / `--thinking` / `--full` 过滤轮次并在 Markdown 头部保留隐藏轮数提示；支持 `--jsonl` 或 SDK `{ format: 'jsonl' }`。
-- **核心原子（`fstack/session` · `session.atoms`）**：`withDb` / `withSessionDb`、`queryParts`（支持任意 `roles`/`partTypes` 直搜，不触发 FTS 盲区）、`queryTurns`、`buildFtsMatch`、`extractSnippet`。
+- **核心原子（`fstack/session` · `session.atoms`）**：`withDb` / `withSessionDb`、`resolveSessionId`、`readConversation`、`renderTranscript`、`cleanMessageText`、`truncateMiddle`、`queryParts`、`queryTurns`、`queryCalls`、`grepParts`、`listProjects`、`buildFtsMatch`、`extractSnippet`。

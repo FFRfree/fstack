@@ -74,7 +74,7 @@ EOF
 | 能力 | CLI / 子路径 | 常用命令与核心原子 | 详细说明 |
 |---|---|---|---|
 | 记忆 `bm` | `fstack bm` · `fstack/bm` | `search` / `read` / `write` / `observe` / `edit` / `delete` / `ls` / `recent` / `status` / `projects` · `.atoms.runBmCli` | [bm/README.md](capabilities/bm/README.md) |
-| 会话 `session` | `fstack session` · `fstack/session` | `list` / `show` / `search` / `stats` / `import` (`sync`) / `export` · `.atoms.queryParts` / `queryTurns` | [session/schema.md](capabilities/session/schema.md) |
+| 会话 `session` | `fstack session` · `fstack/session` | `list` / `projects` / `show` / `transcript` / `search` / `calls` / `grep` / `stats` / `import` / `export` · `.atoms.queryParts` / `queryCalls` / `renderTranscript` | [session/README.md](capabilities/session/README.md) · [schema.md](capabilities/session/schema.md) |
 | 联网 `web` | `fstack web` · `fstack/web` | `search` / `fetch` · `.atoms.callExa` / `resolveExaKey` / `fetchViaOpencli` | [web/README.md](capabilities/web/README.md) |
 | 浏览器 `browser` | `fstack browser` · `fstack/browser` | `inspect` / `run` / `network`（`show` / `mock`） / `snapshot` / `cmd`（底层 `@playwright/cli`） | [browser/README.md](capabilities/browser/README.md) |
 | 路由 `cpr` | `fstack cpr` · `fstack/cpr` | `serve` / `status` · SDK `cpr.config/ledger/createServer` · `.atoms` | [cpr/README.md](capabilities/cpr/README.md) |

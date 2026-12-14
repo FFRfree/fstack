@@ -157,18 +157,34 @@ import {
   contextTokensOf,
   extractSnippet,
   filterMessageParts,
+  grepParts,
+  listProjects,
   listSessions,
   mapSessionRow,
+  normalizeProjectFilter,
   openSessionsReadOnly,
+  parseTimeBound,
+  queryCalls,
   queryParts,
   queryTurns,
   readConversation,
   resolveDbPath,
+  resolveSessionId,
+  resolveSessionRecord,
+  resolveTimeWindow,
   searchSessions,
   showSession,
   statsSessions,
+  transcriptSession,
   withSessionDb,
 } from './capabilities/session/session.mjs';
+import {
+  cleanMessageText,
+  parseDetailSpec,
+  parseTurnsSpec,
+  renderTranscript,
+  truncateMiddle,
+} from './capabilities/session/transcript.mjs';
 import {
   assertPublicHttpUrl,
   callExa,
@@ -208,7 +224,10 @@ export { withSessionDb };
 
 export const session = attachAtoms({
   list(opts = {}) {
-    return withSessionDb(opts, (db) => listSessions(db, opts));
+    return withSessionDb(opts, (db, timeZone) => listSessions(db, { timeZone, ...opts }));
+  },
+  projects(opts = {}) {
+    return withSessionDb(opts, (db, timeZone) => listProjects(db, { timeZone, ...opts }));
   },
   show(id, opts = {}) {
     return withSessionDb(opts, (db, timeZone) => {
@@ -221,14 +240,27 @@ export const session = attachAtoms({
         skipped_turns: data.skipped_turns,
         truncated: data.truncated,
         turns: data.shown.map((item) => ({ ...item.turn, messages: item.messages })),
+        ...(data.transcript ? { transcript: data.transcript } : {}),
       };
     });
+  },
+  transcript(id, opts = {}) {
+    return withSessionDb(opts, (db, timeZone) => transcriptSession(db, id, { timeZone, ...opts }));
   },
   search(queryOrOpts, opts = {}) {
     const merged = typeof queryOrOpts === 'string'
       ? { ...opts, query: queryOrOpts }
       : { ...opts, ...queryOrOpts };
     return withSessionDb(merged, (db, timeZone) => searchSessions(db, { timeZone, ...merged }));
+  },
+  calls(opts = {}) {
+    return withSessionDb(opts, (db, timeZone) => queryCalls(db, { timeZone, ...opts }));
+  },
+  grep(patternOrOpts, opts = {}) {
+    const merged = (patternOrOpts !== null && typeof patternOrOpts === 'object' && !(patternOrOpts instanceof RegExp))
+      ? { ...opts, ...patternOrOpts }
+      : { ...opts, pattern: patternOrOpts };
+    return withSessionDb(merged, (db, timeZone) => grepParts(db, { timeZone, ...merged }));
   },
   stats(opts = {}) {
     return withSessionDb(opts, (db, timeZone) => statsSessions(db, { timeZone, ...opts }));
@@ -243,9 +275,23 @@ export const session = attachAtoms({
   withDb: withSessionDb,
   openReadOnly: openSessionsReadOnly,
   resolveDbPath,
+  resolveSessionId,
+  resolveSessionRecord,
   readConversation,
+  renderTranscript,
+  cleanMessageText,
+  truncateMiddle,
+  parseTimeBound,
+  resolveTimeWindow,
+  normalizeProjectFilter,
+  parseDetailSpec,
+  parseTurnsSpec,
   queryParts,
   queryTurns,
+  queryCalls,
+  grepParts,
+  listProjects,
+  transcriptSession,
   buildFtsMatch,
   extractSnippet,
   filterMessageParts,
