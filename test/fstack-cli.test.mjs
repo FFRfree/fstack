@@ -13,7 +13,13 @@ import { pathToFileURL } from 'node:url';
 import { REPO_ROOT } from '../capabilities/core/env.mjs';
 import { resolveFstackSpecifier } from '../bin/fstack.mjs';
 import { ensureSessionsSchema } from '../capabilities/session/schema.mjs';
-import fstack, { bm, env, events, jobs, ops, session, web, wecom } from '../index.mjs';
+import { listSessions, searchSessions, showSession, withSessionDb } from '../capabilities/session/session.mjs';
+import { bmSearch } from '../capabilities/bm/bm.mjs';
+import { emitEvent } from '../capabilities/events/events.mjs';
+import { loadJobs } from '../capabilities/jobs/jobs.mjs';
+import { runDoctor } from '../capabilities/ops/doctor.mjs';
+import { webSearch } from '../capabilities/web/web.mjs';
+import { pushWecom } from '../capabilities/wecom/send.mjs';
 
 function makeTmpDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'fstack-cli-test-'));
@@ -37,16 +43,17 @@ function seedSessionsDb(dbPath) {
   db.close();
 }
 
-test('index.mjs exports cohesive SDK namespaces and works against isolated $FSTACK_HOME', async () => {
-  assert.equal(typeof session.list, 'function');
-  assert.equal(typeof bm.search, 'function');
-  assert.equal(typeof web.search, 'function');
-  assert.equal(typeof wecom.push, 'function');
-  assert.equal(typeof events.emit, 'function');
-  assert.equal(typeof jobs.list, 'function');
-  assert.equal(typeof ops.doctor, 'function');
-  assert.equal(env.REPO_ROOT, REPO_ROOT);
-  assert.equal(fstack.session, session);
+test('capability modules export SDK functions and work against isolated $FSTACK_HOME', async () => {
+  assert.equal(typeof withSessionDb, 'function');
+  assert.equal(typeof listSessions, 'function');
+  assert.equal(typeof bmSearch, 'function');
+  assert.equal(typeof webSearch, 'function');
+  assert.equal(typeof pushWecom, 'function');
+  assert.equal(typeof emitEvent, 'function');
+  assert.equal(typeof loadJobs, 'function');
+  assert.equal(typeof runDoctor, 'function');
+  assert.equal(typeof REPO_ROOT, 'string');
+  assert.equal(path.isAbsolute(REPO_ROOT), true);
 
   const root = makeTmpDir();
   const dbPath = path.join(root, 'sessions.db');
@@ -67,18 +74,18 @@ test('index.mjs exports cohesive SDK namespaces and works against isolated $FSTA
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     const { port } = server.address();
 
-    const list = session.list({ dbPath, limit: 5 });
+    const list = withSessionDb({ dbPath }, (db) => listSessions(db, { limit: 5 }));
     assert.equal(list.length, 1);
     assert.equal(list[0].id, 'sess-sdk-1');
 
-    const shown = session.show('sess-sdk-1', { dbPath });
-    assert.equal(shown.turns.length, 1);
-    assert.equal(shown.turns[0].messages.length, 2);
+    const shown = withSessionDb({ dbPath }, (db) => showSession(db, 'sess-sdk-1'));
+    assert.equal(shown.shown.length, 1);
+    assert.equal(shown.shown[0].messages.length, 2);
 
-    const hits = session.search('fstack sdk', { dbPath });
+    const hits = withSessionDb({ dbPath }, (db) => searchSessions(db, { query: 'fstack sdk' }));
     assert.equal(hits.hits.length, 1);
 
-    const pushRes = await wecom.push('sdk test ok', {
+    const pushRes = await pushWecom('sdk test ok', {
       homeDir: root,
       config: { capabilities: { wecom: true }, wecom: { hook_url: `http://127.0.0.1:${port}/`, secret_file: '' } },
     });
@@ -153,11 +160,12 @@ test('fstack unified CLI supports subcommands and `run` / `-e` importing `fstack
     const { stdout: subOut } = await execFileAsync(binPath, ['session', 'list', '--json'], { cwd: workDir, env: testEnv, encoding: 'utf8' });
     assert.equal(JSON.parse(subOut).sessions[0].id, 'sess-sdk-1');
 
-    // 2. Programmatic stdin mode (`fstack run -`) with `import { session, wecom } from 'fstack'`
+    // 2. Programmatic stdin mode (`fstack run -`) with deep-path capability imports
     const stdinCode = `
-      import { session, wecom } from 'fstack';
-      const rows = session.list({ limit: 5 });
-      const res = await wecom.push('count=' + rows.length);
+      import { listSessions, withSessionDb } from 'fstack/capabilities/session/session.mjs';
+      import { pushWecom } from 'fstack/capabilities/wecom/send.mjs';
+      const rows = withSessionDb({ limit: 5 }, (db) => listSessions(db, { limit: 5 }));
+      const res = await pushWecom('count=' + rows.length);
       console.log(JSON.stringify({ id: rows[0].id, pushed: res.ok }));
     `;
     const runOut = await new Promise((resolve, reject) => {
@@ -171,7 +179,7 @@ test('fstack unified CLI supports subcommands and `run` / `-e` importing `fstack
     assert.deepEqual(received, [{ text: 'count=1' }]);
 
     // 3. Inline `-e` mode
-    const { stdout: evalOut } = await execFileAsync(binPath, ['-e', "import { env } from 'fstack'; console.log(env.REPO_ROOT);"], {
+    const { stdout: evalOut } = await execFileAsync(binPath, ['-e', "import { REPO_ROOT } from 'fstack/capabilities/core/env.mjs'; console.log(REPO_ROOT);"], {
       cwd: workDir,
       env: testEnv,
       encoding: 'utf8',
@@ -196,30 +204,24 @@ test('resolveFstackSpecifier, fstack run/-e, and semantic subpath imports work f
 
     const testEnv = { ...process.env, HOME: root, FSTACK_HOME: fstackHome };
 
-    // 0. resolveFstackSpecifier resolves exact, barrel, and wildcard exports against REPO_ROOT
-    assert.equal(
-      resolveFstackSpecifier('fstack/bm', undefined, REPO_ROOT),
-      pathToFileURL(path.join(REPO_ROOT, 'capabilities', 'bm', 'bm.mjs')).href,
-    );
-    assert.equal(
-      resolveFstackSpecifier('fstack/session', undefined, REPO_ROOT),
-      pathToFileURL(path.join(REPO_ROOT, 'capabilities', 'session', 'index.mjs')).href,
-    );
+    // 0. resolveFstackSpecifier resolves wildcard deep paths and rejects bare/named legacy specifiers
+    assert.equal(resolveFstackSpecifier('fstack', undefined, REPO_ROOT), null);
+    assert.equal(resolveFstackSpecifier('fstack/bm', undefined, REPO_ROOT), null);
+    assert.equal(resolveFstackSpecifier('fstack/session', undefined, REPO_ROOT), null);
     assert.equal(
       resolveFstackSpecifier('fstack/capabilities/session/session.mjs', undefined, REPO_ROOT),
       pathToFileURL(path.join(REPO_ROOT, 'capabilities', 'session', 'session.mjs')).href,
     );
     assert.equal(resolveFstackSpecifier('fstack/test/env.test.mjs', undefined, REPO_ROOT), null);
 
-    // 1. `fstack run -` with `import ... from 'fstack'`, `'fstack/session'` barrel, and `'fstack/capabilities/session/session.mjs'`
+    // 1. `fstack run -` with deep-path capability imports
     const runScript = `
-      import { env } from 'fstack';
-      import { openSessionsReadOnly } from 'fstack/session';
-      import { listSessions as listFromCapPath } from 'fstack/capabilities/session/session.mjs';
+      import { REPO_ROOT } from 'fstack/capabilities/core/env.mjs';
+      import { listSessions, openSessionsReadOnly } from 'fstack/capabilities/session/session.mjs';
       console.log(JSON.stringify({
-        root: env.REPO_ROOT,
+        root: REPO_ROOT,
         hasOpen: typeof openSessionsReadOnly === 'function',
-        hasList: typeof listFromCapPath === 'function',
+        hasList: typeof listSessions === 'function',
       }));
     `;
     const runOut = await new Promise((resolve, reject) => {
@@ -234,7 +236,7 @@ test('resolveFstackSpecifier, fstack run/-e, and semantic subpath imports work f
     // 2. `fstack -e` importing `fstack`
     const { stdout: evalOut } = await execFileAsync(
       binPath,
-      ['-e', "import { env } from 'fstack'; console.log(env.REPO_ROOT);"],
+      ['-e', "import { REPO_ROOT } from 'fstack/capabilities/core/env.mjs'; console.log(REPO_ROOT);"],
       { cwd: workDir, env: testEnv, encoding: 'utf8' },
     );
     assert.equal(evalOut.trim(), REPO_ROOT);

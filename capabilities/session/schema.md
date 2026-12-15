@@ -1,6 +1,6 @@
 # `sessions.db` Schema & 查询口径
 
-只读会话账本（SQLite + WAL + FTS5 trigram），由 `fstack session`（`capabilities/session/session.mjs`）经 Node 内置 `node:sqlite` 只读查询；SDK 可通过 `fstack` 的 `session`（含 `.atoms`）或子路径 `fstack/session` 导入。
+只读会话账本（SQLite + WAL + FTS5 trigram），由 `fstack session`（`capabilities/session/session.mjs`）经 Node 内置 `node:sqlite` 只读查询；SDK 通过深路径 `import { withSessionDb, searchSessions, ... } from 'fstack/capabilities/session/session.mjs'` 导入。
 
 ## 核心表
 
@@ -18,4 +18,4 @@
 - **预算化回放与列表**：`list` / `projects` / `search` / `calls` / `grep` / `stats` 支持 `--project`（`cwd` 过滤，`*` 表示全部）与相对时间窗（`90m` / `36h` / `8d` / `2w` / `YYYY-MM-DD` 本地午夜）。`show` / `transcript` / `export` 支持 `native_id` 唯一前缀；`transcript` 默认 `budget=4000`、`detail=auto`（沿阶梯降级，合并连续只读查找为路径树，超限时从中间向两端丢弃并留锚点）。
 - **工具行为分析**：`calls` 配对 `tool_call` 与 `tool_result`（支持工具名、参数/结果正则、错误过滤）；`grep` 支持跨 `user|assistant|thinking|args|result` 正则检索；`stats --by tool|day|model|tenant|project|session` 按维度聚合调用数与报错数。
 - **导出**：`export <id>` 默认不截断单条消息正文，按 `--tools` / `--thinking` / `--full` 过滤轮次并在 Markdown 头部保留隐藏轮数提示；支持 `--jsonl` 或 SDK `{ format: 'jsonl' }`。
-- **核心原子（`fstack/session` · `session.atoms`）**：`withDb` / `withSessionDb`、`resolveSessionId`、`readConversation`、`renderTranscript`、`cleanMessageText`、`truncateMiddle`、`queryParts`、`queryTurns`、`queryCalls`、`grepParts`、`listProjects`、`buildFtsMatch`、`extractSnippet`。
+- **核心函数（`fstack/capabilities/session/session.mjs`）**：`withSessionDb`、`resolveSessionId`、`readConversation`、`renderTranscript`、`cleanMessageText`、`truncateMiddle`、`queryParts`、`queryTurns`、`queryCalls`、`grepParts`、`listProjects`、`buildFtsMatch`、`extractSnippet`。

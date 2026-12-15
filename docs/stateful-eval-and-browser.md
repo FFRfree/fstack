@@ -23,7 +23,7 @@
 
 1. **起步方案（零三方依赖）**：
    - 本地轻量 Daemon（Unix Socket，按 `sessionId` 隔离上下文 + 空闲 TTL 回收 + 单会话串行锁）。
-   - 使用 Node 内置 `node:repl` 的编程式 `replServer.eval(code, context, ...)`（而非按行往 stdin 灌文本），并将 `bm`、`session`、`web`、`env` 等门面预注入到 `context` 全局变量。
+   - 使用 Node 内置 `node:repl` 的编程式 `replServer.eval(code, context, ...)`（而非按行往 stdin 灌文本），并将 `fstack/capabilities/<能力>/<模块>.mjs` 深路径 import 的模块函数（如 `bmSearch`、`withSessionDb`、`webSearch`、`REPO_ROOT`）预注入到 `context` 全局变量。
    - 已在 `Node v22.23.4` 实测确认：`replServer.eval` 原生支持多行脚本、顶层 `await`、以及 `const` 声明的变量在下一轮继续访问；动态加载模块可用 `await import(...)`。
    - **已知限制**：不支持静态 `import ... from` 语法；重复声明同名 `const`/`let` 会报 `SyntaxError`（且原生 `r.eval` 遇 `SyntaxError` 不会走正常回调，Daemon 必须做好输出流拦截与异常兜底）。
 2. **进阶方案（仅在重复 `const`/静态 `import` 成为高频摩擦时引入）**：

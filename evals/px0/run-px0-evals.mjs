@@ -192,7 +192,7 @@ async function runSkillContractCase() {
   assert.match(skillMd, /px0\/README\.md/);
   assert.match(px0Doc, /fstack px0 url/);
   assert.match(px0Doc, /fstack px0 ls/);
-  assert.match(px0Doc, /px0\.url/);
+  assert.match(px0Doc, /px0Url/);
   return { checkedFiles: ['SKILL.md', 'capabilities/px0/README.md'] };
 }
 
@@ -221,7 +221,7 @@ async function runCliAndSdkCase(ctx) {
 
   const { stdout: sdkOut } = await execFileAsync(
     process.execPath,
-    [FSTACK_BIN, '-e', `import { px0 } from 'fstack'; console.log((await px0.url(${JSON.stringify(ctx.repoDir)})).url);`],
+    [FSTACK_BIN, '-e', `import { px0Url } from 'fstack/capabilities/px0/px0.mjs'; console.log((await px0Url(${JSON.stringify(ctx.repoDir)})).url);`],
     { cwd: ctx.workDir, env: ctx.env, encoding: 'utf8' },
   );
   assert.equal(sdkOut.trim(), `${ctx.publicUrl}/w/${ctx.repoId}/`);

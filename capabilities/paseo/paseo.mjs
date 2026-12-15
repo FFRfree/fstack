@@ -1,6 +1,6 @@
 /**
  * Thin wrapper & multi-agent orchestrator over Paseo CLI (`paseo`).
- * Supports CLI (`fstack paseo ...`) and programmatic SDK (`import { paseo } from 'fstack'`, `fstack/paseo`).
+ * Supports CLI (`fstack paseo ...`) and programmatic SDK (deep-path `import { paseoRun, paseoFanOut, ... } from 'fstack/capabilities/paseo/paseo.mjs'`).
  * Zero runtime third-party deps and zero MCP injection required.
  */
 import { execFile, execFileSync, spawn } from 'node:child_process';
@@ -418,7 +418,7 @@ export async function paseoRun(params = {}, deps = {}) {
 
 export async function paseoFanOut(tasks, opts = {}, deps = {}) {
   if (!Array.isArray(tasks) || tasks.length === 0) {
-    throw new Error('paseo.fanOut requires a non-empty array of task specs');
+    throw new Error('paseoFanOut requires a non-empty array of task specs');
   }
   const concurrency = Math.max(1, Number(opts.concurrency ?? DEFAULT_CONCURRENCY));
   const results = new Array(tasks.length);

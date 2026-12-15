@@ -317,6 +317,86 @@ export function createCprServer(cprConfig, { env = process.env, ledger: external
   const startedAt = Date.now();
   let rrIndex = 0;
 
+  // /v1/models 元数据透传(懒加载,1h TTL):按 family 取第一把可用 key 拉上游 /models,
+  // 经 cpr.models 映射改名后双拼写输出 —— limit:{context,output}(pi 系 dsh 直接认)
+  // + context_length / max_completion_tokens(omp generic 链认)+ input(omp 图像检测)。
+  // 上游拉不到只影响对应字段;整体失败退回裸 {id, object},绝不挡模型列表。
+  const MODEL_META_TTL_MS = 60 * 60 * 1000;
+  const BROWSER_UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
+  let modelMeta = { at: 0, map: new Map(), inflight: null };
+
+  async function fetchModelMeta() {
+    const catalogs = new Map();
+    const seenFamily = new Set();
+    for (const backend of cprConfig.backends) {
+      if (backend.enabled === false || seenFamily.has(backend.family)) continue;
+      const apiKey = backend.key_env ? env[backend.key_env] : undefined;
+      if (!apiKey) continue;
+      seenFamily.add(backend.family);
+      const headers = { accept: 'application/json', authorization: `Bearer ${apiKey}` };
+      if (backend.family === 'ocg') headers['user-agent'] = BROWSER_UA;
+      try {
+        const base = String(backend.base_url).replace(/\/+$/, '');
+        const res = await fetch(`${base}/models`, { headers, signal: AbortSignal.timeout(20_000) });
+        if (!res.ok) continue;
+        const body = await res.json();
+        const rows = Array.isArray(body && body.data) ? body.data : [];
+        catalogs.set(backend.family, new Map(rows.filter((r) => r && typeof r.id === 'string').map((r) => [r.id, r])),
+        );
+      } catch { /* 上游目录不可用:该 family 的模型保持裸行 */ }
+    }
+    const pos = (value) => {
+      const n = Number(value);
+      return Number.isFinite(n) && n > 0 ? n : undefined;
+    };
+    const map = new Map();
+    for (const model of cprConfig.models) {
+      const rows = Object.entries(model.backends ?? {})
+        .map(([family, upstreamId]) => catalogs.get(family)?.get(upstreamId))
+        .filter(Boolean);
+      if (!rows.length) continue;
+      // 优先取带窗口字段的行(ocg 的 limit/context 较全),否则退第一行只为拿 name/input。
+      const pick = rows.find((r) => {
+        const limit = r.limit && typeof r.limit === 'object' ? r.limit : {};
+        return pos(limit.context) !== undefined || pos(r.context_length) !== undefined;
+      }) ?? rows[0];
+      const limit = pick.limit && typeof pick.limit === 'object' ? pick.limit : {};
+      const context = pos(limit.context) ?? pos(pick.context_length);
+      const output = pos(limit.output);
+      const rawInput = Array.isArray(pick.modalities && pick.modalities.input) ? pick.modalities.input : [];
+      const enriched = { id: model.id, object: 'model' };
+      if (typeof pick.name === 'string' && pick.name) enriched.name = pick.name;
+      if (context !== undefined) {
+        enriched.context_length = context;
+        enriched.limit = { ...(enriched.limit ?? {}), context };
+      }
+      if (output !== undefined) {
+        enriched.max_completion_tokens = output;
+        enriched.limit = { ...(enriched.limit ?? {}), output };
+      }
+      if (rawInput.some((m) => typeof m === 'string' && m.toLowerCase().startsWith('image'))) {
+        enriched.input = ['text', 'image'];
+      }
+      map.set(model.id, enriched);
+    }
+    return map;
+  }
+
+  function modelMetaFor() {
+    if (!modelMeta.inflight && Date.now() - modelMeta.at > MODEL_META_TTL_MS) {
+      modelMeta.inflight = fetchModelMeta()
+        .then((map) => {
+          modelMeta = { at: Date.now(), map, inflight: null };
+          return map;
+        })
+        .catch(() => {
+          modelMeta.inflight = null;
+          return modelMeta.map;
+        });
+    }
+    return modelMeta.inflight ?? Promise.resolve(modelMeta.map);
+  }
+
   const authenticate = (req) => {
     const auth = req.headers.authorization;
     if (typeof auth !== 'string' || !auth.startsWith('Bearer ')) return null;
@@ -400,9 +480,10 @@ export function createCprServer(cprConfig, { env = process.env, ledger: external
       const listed = Array.isArray(tenant.models)
         ? cprConfig.models.filter((m) => tenant.models.includes(m.id))
         : cprConfig.models;
+      const meta = await modelMetaFor();
       return sendJson(res, 200, {
         object: 'list',
-        data: listed.map((m) => ({ id: m.id, object: 'model' })),
+        data: listed.map((m) => meta.get(m.id) ?? { id: m.id, object: 'model' }),
       });
     }
 

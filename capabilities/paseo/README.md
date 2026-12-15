@@ -1,6 +1,6 @@
 # Paseo 多 Agent 编排规程
 
-通过 `fstack paseo`（CLI）或 `import { paseo } from 'fstack'` / `import * as paseoAtoms from 'fstack/paseo'` 统一调度本机或远端 Paseo Daemon，无需挂载 MCP server。
+通过 `fstack paseo`（CLI）或 `import { paseoRun, paseoFanOut, ... } from 'fstack/capabilities/paseo/paseo.mjs'` 统一调度本机或远端 Paseo Daemon，无需挂载 MCP server。
 
 ## Subagent 选路约定
 
@@ -39,9 +39,9 @@ fstack paseo archive <agent-id>
 
 ```bash
 fstack run - <<'EOF'
-import { paseo } from 'fstack';
+import { paseoFanOut } from 'fstack/capabilities/paseo/paseo.mjs';
 
-const results = await paseo.fanOut([
+const results = await paseoFanOut([
   { title: '审架构', provider: '<provider>/<reasoning-model>', prompt: '只读审查 auth.ts' },
   { title: '审边界', provider: '<provider>/<balanced-model>', prompt: '只读检查 auth.ts 边界与测试' },
   { title: '扫调用点', provider: '<provider>/<fast-model>', prompt: '只读列出 auth.ts 全部调用点' },

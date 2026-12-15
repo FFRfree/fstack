@@ -22,9 +22,9 @@ import {
   showSession,
   statsSessions,
   transcriptSession,
+  withSessionDb,
 } from '../capabilities/session/session.mjs';
 import { cleanMessageText, truncateMiddle } from '../capabilities/session/transcript.mjs';
-import { session as sessionFacade } from '../index.mjs';
 
 function createFixtureDb(dbPath) {
   const db = new DatabaseSync(dbPath);
@@ -407,12 +407,12 @@ test('ID prefix resolution, project/time filters, title search, calls, grep, sta
       rdb.close();
     }
 
-    // SDK facade
-    const sdkTranscript = sessionFacade.transcript('abc111', { homeDir: fstackHome, env: {}, budget: 4000 });
+    // SDK via withSessionDb wrappers
+    const sdkTranscript = withSessionDb({ homeDir: fstackHome, env: {} }, (db) => transcriptSession(db, 'abc111', { budget: 4000 }));
     assert.match(sdkTranscript.text, /Rate Limiter Audit/);
-    assert.equal(sessionFacade.projects({ homeDir: fstackHome, env: {} }).length, 2);
-    assert.equal(sessionFacade.calls({ homeDir: fstackHome, env: {}, error: true }).length, 1);
-    assert.equal(sessionFacade.grep('ECONNREFUSED', { homeDir: fstackHome, env: {}, flags: 'i' }).hits.length, 1);
+    assert.equal(withSessionDb({ homeDir: fstackHome, env: {} }, (db) => listProjects(db)).length, 2);
+    assert.equal(withSessionDb({ homeDir: fstackHome, env: {} }, (db) => queryCalls(db, { error: true })).length, 1);
+    assert.equal(withSessionDb({ homeDir: fstackHome, env: {} }, (db) => grepParts(db, { pattern: 'ECONNREFUSED', flags: 'i' })).hits.length, 1);
 
     // Real CLI execution against isolated $FSTACK_HOME
     const capture = async (argv) => {

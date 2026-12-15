@@ -18,6 +18,7 @@ export const HARNESS_TARGETS = [
   { name: 'omp', parent: '.omp/agent', skillsSubdir: 'skills' },
 ];
 
+
 export function detectHarnesses(env = process.env, targets = HARNESS_TARGETS) {
   const home = userHomeDir(env);
   const detected = [];
@@ -132,6 +133,7 @@ export function syncLinks({
       });
     }
   }
+
 
   const hasIssues = errors.length > 0
     || actions.some((a) => a.status === 'conflict')

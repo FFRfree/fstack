@@ -87,6 +87,10 @@ test('cpr handles tenant auth, model translation, sticky affinity, SSE usage, an
     assert.equal(rModels.status, 200);
     const modelsBody = await rModels.json();
     assert.equal(modelsBody.data[0].id, 'model-a');
+    // /v1/models 现会懒探测上游 /models 做模型元数据增强（router.mjs fetchModelMeta），
+    // 探测会按 family 打到每个 backend；清零以保持后续逐步计数断言语义。
+    up1Calls.length = 0;
+    up2Calls.length = 0;
 
     // 3. First request (SSE) -> routes to b1, pins session-1, forwards configured session_header
     const r1 = await fetch(`${cprUrl}/v1/chat/completions`, {

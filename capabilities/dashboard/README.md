@@ -10,7 +10,7 @@ fstack dashboard [--host 127.0.0.1] [--port 8745]
 
 - **威胁模型**：Dashboard API（含 `/api/turns`、`request_preview`/`response_preview` 与会话详情）无内置鉴权，默认仅绑定 `127.0.0.1` 回环地址；切勿在无反代鉴权的情况下暴露到非回环网卡。
 
-## 配置与 SDK（`fstack/dashboard` · `dashboard.atoms`）
+## 配置与 SDK（`fstack/capabilities/dashboard/dashboard.mjs`）
 
 - 配置（`$FSTACK_HOME/config.json` -> `dashboard`）：`listen`、`cpr_db`、`sessions_db`（兼容既有 `data.db`）。
-- SDK：`dashboard.config(opts)`、`dashboard.createServer(cfg)` 及 `dashboard.atoms`（`openCprReadOnly`、`queryCprSummary`、`queryCprTurns`、`queryCprUsageByDay`）。
+- SDK：`import { resolveDashboardConfig, createDashboardServer } from 'fstack/capabilities/dashboard/dashboard.mjs'` 后使用 `resolveDashboardConfig(opts)`、`createDashboardServer(cfg)`，以及底层 `openCprReadOnly`、`queryCprSummary`、`queryCprTurns`、`queryCprUsageByDay`。

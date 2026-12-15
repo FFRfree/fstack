@@ -2,7 +2,7 @@
 /**
  * Unified CLI entrypoint for fstack.
  * - Subcommand mode: `fstack <capability> ...`
- * - Programmatic mode: `fstack run <file|->` or `fstack -e "<code>"` with `import { ... } from 'fstack'`
+ * - Programmatic mode: `fstack run <file|->` or `fstack -e "<code>"` with deep-path imports like `import { ... } from 'fstack/capabilities/<cap>/<file>.mjs'`
  */
 import fs from 'node:fs';
 import os from 'node:os';

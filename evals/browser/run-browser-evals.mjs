@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { startBrowserEvalFixtures } from './fixtures.mjs';
-import { browser } from '../../index.mjs';
+import { browserInspect, browserNetwork, browserRun, browserClose } from '../../capabilities/browser/browser.mjs';
 
 const execFileAsync = promisify(execFile);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -290,7 +290,8 @@ async function runSdkCase(ctx) {
   let steps = 0;
   let maxOutputChars = 0;
   try {
-    const inspected = await browser.inspect(ctx.urls.net, {
+    const inspected = await browserInspect({
+      url: ctx.urls.net,
       session,
       homeDir: ctx.homeDir,
       waitText: 'Config locked',
@@ -299,26 +300,31 @@ async function runSdkCase(ctx) {
     maxOutputChars = Math.max(maxOutputChars, inspected.snapshot.length);
     assert.equal(inspected.failedRequests.length, 1);
 
-    const net = await browser.network({ session, homeDir: ctx.homeDir, filter: 'items' });
+    const net = await browserNetwork({ session, homeDir: ctx.homeDir, filter: 'items' });
     steps += 1;
     assert.equal(net.count, 1);
     assert.equal(net.requests[0].status, 200);
 
-    const stepped = await browser.run(session, async (page) => {
-      await page.getByRole('button', { name: 'Send Telemetry' }).click();
-      await page.getByText('ACK-8821').waitFor({ state: 'visible', timeout: 5000 });
-      return { ok: true };
-    }, { homeDir: ctx.homeDir, check: true });
+    const stepped = await browserRun({
+      session,
+      code: `async (page) => {
+        await page.getByRole('button', { name: 'Send Telemetry' }).click();
+        await page.getByText('ACK-8821').waitFor({ state: 'visible', timeout: 5000 });
+        return { ok: true };
+      }`,
+      homeDir: ctx.homeDir,
+      check: true,
+    });
     steps += 1;
     assert.equal(stepped.result.ok, true);
     assert.equal(stepped.newFailedRequests.length, 0);
 
-    const closed = await browser.close({ session, homeDir: ctx.homeDir });
+    const closed = await browserClose({ session, homeDir: ctx.homeDir });
     steps += 1;
     assert.equal(closed.status, 'closed');
     return { steps, maxOutputChars };
   } finally {
-    await browser.close({ session, homeDir: ctx.homeDir }).catch(() => {});
+    await browserClose({ session, homeDir: ctx.homeDir }).catch(() => {});
     if (prevHome === undefined) delete process.env.FSTACK_HOME;
     else process.env.FSTACK_HOME = prevHome;
   }

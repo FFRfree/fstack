@@ -1,6 +1,6 @@
 # px0 代码审阅链接与 Workbench 管理
 
-面向 Agent 与脚本的 `px0` Workbench 门面（`fstack px0` 或 SDK `px0` / `fstack/px0`）：自动把本地目录、Git 仓库文件或具体行号登记到本机 `px0` Workbench，并生成可直接分享的审阅链接。
+面向 Agent 与脚本的 `px0` Workbench 集成（CLI `fstack px0` 或 SDK 深路径 `fstack/capabilities/px0/px0.mjs` 的 `px0Url` / `px0Open` / `px0State` / `px0Stop`）：自动把本地目录、Git 仓库文件或具体行号登记到本机 `px0` Workbench，并生成可直接分享的审阅链接。
 
 ## 前置条件
 
@@ -37,25 +37,21 @@
 ## SDK 用法（`fstack run` / `fstack -e`）
 
 ```js
-import { px0 } from 'fstack';
+import { px0Url, px0State } from 'fstack/capabilities/px0/px0.mjs';
 
 // 生成直达文件某行的审阅链接
-const res = await px0.url('/path/to/repo/src/main.ts', { line: 42 });
+const res = await px0Url('/path/to/repo/src/main.ts', { line: 42 });
 console.log(res.url);
 
 // 列出 Workbench 已登记工作区
-const state = await px0.ls();
+const state = await px0State({});
 console.log(state.items);
 ```
 
-### L1 原子（`px0.atoms` / `fstack/px0`）
+### 模块函数（`fstack/capabilities/px0/px0.mjs`）
 
-- `resolvePx0Config`
-- `parseTargetSpec`
-- `resolveWorkspaceTarget`
-- `buildPx0Url`
-- `requestWorkbench`
-- `px0Url`, `px0Open`, `px0State`, `px0Stop`, `runPx0Cli`
+- `px0Url(target, opts)`、`px0Open(target, opts)`、`px0State(opts)`、`px0Stop(id, opts)`
+- 底层：`resolvePx0Config`、`parseTargetSpec`、`resolveWorkspaceTarget`、`buildPx0Url`、`requestWorkbench`、`runPx0Cli`
 
 ## Evals 回归验证
 

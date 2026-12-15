@@ -30,15 +30,19 @@ fstack session grep "timeout|ECONNREFUSED" -i --sources user,assistant,result --
 fstack session stats --by tool --since 14d
 ```
 
-## SDK (`fstack` / `fstack/session`)
+## SDK（`fstack/capabilities/session/session.mjs`）
 
 ```js
-import { session } from 'fstack';
+import { withSessionDb, searchSessions, queryCalls, statsSessions, transcriptSession } from 'fstack/capabilities/session/session.mjs';
 
-const hits = session.search('migration', { project: '.', since: '14d' });
-const view = session.transcript(hits.hits[0].session_id, { budget: 4000 });
-const failed = session.calls({ tool: ['bash', 'web_fetch'], error: true, since: '7d' });
-const stats = session.stats({ by: 'tool', since: '14d' });
+const hits = withSessionDb({ query: 'migration', project: '.', since: '14d' }, (db, timeZone) =>
+  searchSessions(db, { timeZone, query: 'migration', project: '.', since: '14d' }));
+const view = withSessionDb({ budget: 4000 }, (db) =>
+  transcriptSession(db, hits.hits[0].session_id, { budget: 4000 }));
+const failed = withSessionDb({ tool: ['bash', 'web_fetch'], error: true, since: '7d' }, (db) =>
+  queryCalls(db, { tool: ['bash', 'web_fetch'], error: true, since: '7d' }));
+const stats = withSessionDb({ by: 'tool', since: '14d' }, (db, timeZone) =>
+  statsSessions(db, { timeZone, by: 'tool', since: '14d' }));
 ```
 
-底层原子（`session.atoms` / `fstack/session`）：`withSessionDb`、`resolveSessionId`、`readConversation`、`renderTranscript`、`cleanMessageText`、`truncateMiddle`、`queryParts`、`queryTurns`、`queryCalls`、`grepParts`、`listProjects`、`parseTimeBound`、`parseTurnsSpec`。
+同模块还导出 `withSessionDb`、`listSessions`、`showSession`、`listProjects`、`grepParts`、`resolveSessionId`、`readConversation`、`renderTranscript`、`cleanMessageText`、`truncateMiddle`、`queryParts`、`queryTurns`、`parseTimeBound`、`parseTurnsSpec`；导出/导入用 `fstack/capabilities/session/export.mjs` 的 `exportSession`（需 `withSessionDb` 包裹）与 `fstack/capabilities/session/import.mjs` 的 `runImport`。

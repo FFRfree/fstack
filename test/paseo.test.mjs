@@ -19,7 +19,7 @@ import {
   resolvePaseoConfig,
   runPaseoCli,
 } from '../capabilities/paseo/paseo.mjs';
-import { paseo } from '../index.mjs';
+import { paseoProviders, paseoStatus } from '../capabilities/paseo/paseo.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -292,11 +292,10 @@ if (args[0] === 'status') {
     assert.equal(cliJson.agentId, 'ag-cli-1');
     assert.equal(cliJson.reply, 'fake paseo reply');
 
-    // 2. `fstack -e` importing `paseo` from 'fstack' and `fstack/paseo`
+    // 2. `fstack -e` with deep-path capability imports
     const evalCode = `
-      import { paseo } from 'fstack';
-      import { resolvePaseoConfig } from 'fstack/paseo';
-      const provs = await paseo.providers();
+      import { paseoProviders, resolvePaseoConfig } from 'fstack/capabilities/paseo/paseo.mjs';
+      const provs = await paseoProviders();
       const cfg = resolvePaseoConfig();
       console.log(JSON.stringify({ count: provs.providers.length, cmd: cfg.command }));
     `;
@@ -319,7 +318,7 @@ if (args[0] === 'status') {
 
     // 4. Disabled capability throws clear error
     await assert.rejects(
-      () => paseo.status({ homeDir: fstackHome, env }),
+      () => paseoStatus({}, { homeDir: fstackHome, env }),
       /Capability "paseo" is disabled/,
     );
 

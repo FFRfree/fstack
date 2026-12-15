@@ -32,4 +32,4 @@ fstack jobs remove <name> --yes [--unit-dir dir] [--jobs-dir dir] [--dry-run] [-
   - `{ type: 'event', event: 'bm.mutated', subject?, filter?, debounce?, cooldown?, maxPerDay?, mode?, ignoreSelf?, dedupeKey?, gate? }`
   - `cron` / `every` 若配置了 `gate` / `cooldown` / `maxPerDay` / `mode: 'single'`，由 timer 直接经 `_fire` 过漏斗与审计，无需额外 `-tick.service` 中转。
 - **运行产物**：每次执行写入 `runs/<runId>/`（`output.log`、`report.md`、`event.json`），自动保留最近 10 次并追加 `WORKLOG.md`。
-- **核心原子（`fstack/jobs` · `jobs.atoms`）**：`MANAGED_HEADER`、`resolveJobsConfig`、`resolveDefaultUnitDir`、`cronToOnCalendar`、`composeJobPrompt`、`runSubprocess`、`rotateRuns`、`fireJobTrigger`、`setJobDisabled`、`removeJob`。
+- **模块函数（`fstack/capabilities/jobs/jobs.mjs`）**：`loadJobs`、`execJob(name, opts)`、`fireJobTrigger(name, idx, opts)`、`syncJobUnits(opts)`、`setJobDisabled(name, bool, opts)`、`removeJob(name, opts)` 及底层 `MANAGED_HEADER`、`resolveJobsConfig`、`resolveDefaultUnitDir`、`cronToOnCalendar`、`composeJobPrompt`、`runSubprocess`、`rotateRuns`。

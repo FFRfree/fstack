@@ -8,19 +8,21 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { promisify } from 'node:util';
 import { REPO_ROOT } from '../capabilities/core/env.mjs';
-import { invokeBm, runBmCliEntry } from '../capabilities/bm/bm.mjs';
+import { bmEdit, bmObserve, bmWrite, invokeBm, runBmCliEntry } from '../capabilities/bm/bm.mjs';
+import { browserSessions } from '../capabilities/browser/browser.mjs';
 import { CprLedger } from '../capabilities/cpr/ledger.mjs';
 import { createCprServer, resolveCprConfig, validateBackendKeys } from '../capabilities/cpr/router.mjs';
+import { resolveDashboardConfig } from '../capabilities/dashboard/server.mjs';
 import { dispatchEvents, emitEvent, listEvents } from '../capabilities/events/events.mjs';
-import { execJob } from '../capabilities/jobs/jobs.mjs';
+import { execJob, loadJobs } from '../capabilities/jobs/jobs.mjs';
 import { runDoctor } from '../capabilities/ops/doctor.mjs';
 import { runLinkCli } from '../capabilities/ops/link.mjs';
 import { exportSession } from '../capabilities/session/export.mjs';
 import { ensureSessionsSchema } from '../capabilities/session/schema.mjs';
-import { listSessions, openSessionsReadOnly, queryParts, queryTurns, searchSessions } from '../capabilities/session/session.mjs';
+import { listSessions, openSessionsReadOnly, queryParts, queryTurns, searchSessions, withSessionDb } from '../capabilities/session/session.mjs';
 import { fetchViaOpencli, runWebCli, webSearch } from '../capabilities/web/web.mjs';
 import { postWecomPayload, pushWecom, runWecomCli } from '../capabilities/wecom/send.mjs';
-import { bm, browser, cpr, dashboard, events, jobs, ops, paseo, px0, session, web, wecom } from '../index.mjs';
+import { px0State } from '../capabilities/px0/px0.mjs';
 
 const execFileAsync = promisify(execFile);
 const BIN_PATH = path.join(REPO_ROOT, 'bin', 'fstack.mjs');
@@ -28,31 +30,6 @@ const BIN_PATH = path.join(REPO_ROOT, 'bin', 'fstack.mjs');
 function makeTmpDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'fstack-atoms-test-'));
 }
-
-test('facades expose frozen non-enumerable .atoms without polluting Object.keys()', () => {
-  for (const ns of [session, bm, web, wecom, events, jobs, cpr, dashboard, paseo, browser, px0, ops]) {
-    assert.equal(Object.keys(ns).includes('atoms'), false);
-    assert.equal(typeof ns.atoms, 'object');
-    assert.equal(Object.isFrozen(ns.atoms), true);
-  }
-  assert.equal(typeof paseo.atoms.runPaseoCliAsync, 'function');
-  assert.equal(typeof paseo.atoms.buildRunArgs, 'function');
-  assert.equal(typeof session.atoms.queryParts, 'function');
-  assert.equal(typeof session.atoms.queryTurns, 'function');
-  assert.equal(typeof bm.atoms.runBmCli, 'function');
-  assert.equal(typeof web.atoms.callExa, 'function');
-  assert.equal(typeof wecom.atoms.postWecomPayload, 'function');
-  assert.equal(typeof events.atoms.collectMaturedBuckets, 'function');
-  assert.equal(typeof jobs.atoms.composeJobPrompt, 'function');
-  assert.equal(typeof cpr.atoms.createStreamCollector, 'function');
-  assert.equal(typeof dashboard.atoms.queryCprTurns, 'function');
-  assert.equal(typeof browser.atoms.runPlaywrightCli, 'function');
-  assert.equal(typeof browser.atoms.assertBrowserUrl, 'function');
-  assert.equal(typeof browser.atoms.compactSnapshotText, 'function');
-  assert.equal(typeof px0.atoms.resolveWorkspaceTarget, 'function');
-  assert.equal(typeof px0.atoms.buildPx0Url, 'function');
-  assert.equal(typeof ops.atoms.inspectLink, 'function');
-});
 
 test('fstack semantic subpath imports and CLI edge cases work from unrelated cwd', async () => {
   const root = makeTmpDir();
@@ -96,10 +73,10 @@ test('fstack semantic subpath imports and CLI edge cases work from unrelated cwd
 
     // End-to-end L1 composition via semantic subpaths
     const script = `
-      import { queryParts, withSessionDb } from 'fstack/session';
-      import { postWecomPayload } from 'fstack/wecom';
-      import { resolveCprConfig } from 'fstack/cpr';
-      import { resolveDashboardConfig } from 'fstack/dashboard';
+      import { queryParts, withSessionDb } from 'fstack/capabilities/session/session.mjs';
+      import { postWecomPayload } from 'fstack/capabilities/wecom/send.mjs';
+      import { resolveCprConfig } from 'fstack/capabilities/cpr/router.mjs';
+      import { resolveDashboardConfig } from 'fstack/capabilities/dashboard/server.mjs';
       const hits = withSessionDb({}, (db) => queryParts(db, { query: 'needle_in_tool_result', partTypes: ['tool_result'] }));
       const pushed = await postWecomPayload({ text: 'hits=' + hits.rows.length }, { hookUrl: 'http://127.0.0.1:${port}/' });
       console.log(JSON.stringify({ mode: hits.mode, count: hits.rows.length, pushed: pushed.ok, hasCpr: typeof resolveCprConfig === 'function', hasDash: typeof resolveDashboardConfig === 'function' }));
@@ -153,13 +130,13 @@ test('capability gates block disabled web, bm, session, events, jobs, cpr, dashb
 
     await assert.rejects(() => webSearch({ query: 'test' }, { homeDir: dir, env: { EXA_API_KEY: 'x' } }), /disabled/);
     await assert.rejects(() => invokeBm('status', {}, { homeDir: dir, env: {} }), /disabled/);
-    assert.throws(() => session.list({ homeDir: dir, env: {} }), /disabled/);
+    assert.throws(() => withSessionDb({ homeDir: dir, env: {} }, () => {}), /disabled/);
     assert.throws(() => listEvents({ homeDir: dir, env: {} }), /disabled/);
-    await assert.rejects(() => jobs.list({ homeDir: dir, env: {} }), /disabled/);
+    await assert.rejects(() => loadJobs({ homeDir: dir, env: {} }), /disabled/);
     assert.throws(() => resolveCprConfig({ homeDir: dir, env: {} }), /disabled/);
-    assert.throws(() => dashboard.config({ homeDir: dir, env: {} }), /disabled/);
-    await assert.rejects(() => browser.sessions({ homeDir: dir, env: {} }), /disabled/);
-    await assert.rejects(() => px0.ls({ homeDir: dir, env: {} }), /disabled/);
+    assert.throws(() => resolveDashboardConfig({ homeDir: dir, env: {} }), /disabled/);
+    await assert.rejects(() => browserSessions({ homeDir: dir, env: {} }), /disabled/);
+    await assert.rejects(() => px0State({ homeDir: dir, env: {} }), /disabled/);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -211,25 +188,26 @@ test('bm validates SDK args, strips project prefix, fails fast on read miss, and
       return 'ok';
     };
 
-    const wr = await bm.write({ title: 'Obj Title', content: 'Body', emitEvent: false, homeDir: dir, env: {}, execFileSync: execStub });
+    const wr = await bmWrite({ title: 'Obj Title', content: 'Body', emitEvent: false }, { homeDir: dir, env: {}, execFileSync: execStub });
     assert.equal(wr.permalink, 'notes/obj-note');
     assert.equal(listEvents({ homeDir: dir, env: {} }).length, 0);
 
-    await bm.edit({ ref: 'general/notes/a', op: 'append', content: 'x', emitEvent: false, homeDir: dir, env: {}, execFileSync: execStub });
+    await bmEdit({ ref: 'general/notes/a', op: 'append', content: 'x', emitEvent: false }, { homeDir: dir, env: {}, execFileSync: execStub });
     assert.equal(seen[1][2], 'notes/a');
 
     // read-note missing fails fast -> observe never calls edit-note
     await assert.rejects(
-      () => bm.observe({ ref: 'notes/missing', text: 'obs', homeDir: dir, env: {}, execFileSync: execStub }),
+      () => bmObserve({ ref: 'notes/missing', text: 'obs' }, { homeDir: dir, env: {}, execFileSync: execStub }),
       /Note not found: notes\/missing/,
     );
     assert.equal(seen.filter((a) => a[1] === 'edit-note').length, 1);
 
     // NOTE_ALREADY_EXISTS extracts clean error + permalink without leaking --content
     await assert.rejects(
-      () => bm.write({
+      () => bmWrite({
         title: 'Dup',
         content: 'TOP_SECRET_BODY_CONTENT',
+      }, {
         homeDir: dir,
         env: {},
         execFileSync: () => {
@@ -293,8 +271,8 @@ test('session search supports >90d FTS, multi-token short fallback, object SDK, 
       rdb.close();
     }
 
-    // Object-style session.search (#21)
-    const objHits = session.search({ query: 'archival_fts_token', dbPath });
+    // Object-style session.search via withSessionDb (#21)
+    const objHits = withSessionDb({ dbPath }, (db) => searchSessions(db, { query: 'archival_fts_token' }));
     assert.equal(objHits.hits.length, 1);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

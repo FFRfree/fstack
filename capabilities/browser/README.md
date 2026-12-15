@@ -78,26 +78,27 @@ import {
   browserNetwork,
   browserScreenshot,
   browserClose,
-} from 'fstack/browser';
+} from 'fstack/capabilities/browser/browser.mjs';
 
-const page = await browserInspect('http://127.0.0.1:5173', {
+const page = await browserInspect({
+  url: 'http://127.0.0.1:5173',
   session: 'spa',
   waitText: 'Welcome',
 });
 
 if (page.consoleErrors.length === 0 && page.failedRequests.length === 0) {
-  const step = await browserRun('spa', `async (p) => {
+  const step = await browserRun({ session: 'spa', code: `async (p) => {
     await p.getByRole('button', { name: 'New Item' }).click();
     return { url: p.url() };
-  }`, { check: true, snapshot: true });
+  }` }, { check: true, snapshot: true });
   console.log(step.result, step.newFailedRequests, step.snapshotFile);
 }
 
-const net = await browserNetwork('spa', { failed: true });
+const net = await browserNetwork({ session: 'spa', failed: true });
 console.log(net.requests);
 
-await browserScreenshot('spa', { fullPage: true });
-await browserClose('spa');
+await browserScreenshot({ session: 'spa', fullPage: true });
+await browserClose({ session: 'spa' });
 ```
 
 ## 安全校验

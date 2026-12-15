@@ -52,20 +52,24 @@ description: Personal fstack orchestrator combining local runtime capabilities (
 | `pstack-bug-fix` | 科学二分定位根因、最小修复、同表面红变绿验证 | 按需 | [playbooks/pstack-bug-fix/SKILL.md](playbooks/pstack-bug-fix/SKILL.md) |
 | `pstack-unslop` | 去除回复、文档或改动中的 AI 腔与冗余废话 | 按需 | [playbooks/pstack-unslop/SKILL.md](playbooks/pstack-unslop/SKILL.md) |
 | `pstack-in-your-own-words` | 动手前用自己的话复述理解到的用户目标与要解决的问题 | 显式 | [playbooks/pstack-in-your-own-words/SKILL.md](playbooks/pstack-in-your-own-words/SKILL.md) |
-| `forge-my-stack` | CLI + `.atoms`、上下文成本、状态分离与跨机工作栈设计启发 | 按需 | [playbooks/forge-my-stack/SKILL.md](playbooks/forge-my-stack/SKILL.md) |
+| `forge-my-stack` | CLI + 深路径 SDK、上下文成本、状态分离与跨机工作栈设计启发 | 按需 | [playbooks/forge-my-stack/SKILL.md](playbooks/forge-my-stack/SKILL.md) |
 | `doctor` | 诊断并修复本机 `fstack` 软链、配置与能力状态 | 按需 | [playbooks/doctor/SKILL.md](playbooks/doctor/SKILL.md) |
 
 > 注：内置剧本保留 frontmatter `upstream:` 溯源链接，所有 Cursor/Claude 专属命令与缺失技能引用均已就地适配为 `fstack` 本地路径与当前 harness subagent 工具。
 
 ## Capabilities
 
-统一入口 `fstack <能力> ...`（已挂到 `~/.local/bin/fstack`）；多步编排或预设不合用时，用 `fstack run` / `fstack -e` 组合 L2 门面或下钻 L1 `.atoms` / `fstack/<能力>` 语义子路径：
+统一入口 `fstack <能力> ...`（已挂到 `~/.local/bin/fstack`）；多步编排或预设不合用时，用 `fstack run` / `fstack -e` 以深路径 `fstack/capabilities/<能力>/<模块>.mjs` 直接 import capability 模块的一等函数组合：
 
 ```bash
 fstack run - <<'EOF'
-import { session, bm, web, wecom, events, jobs, cpr, dashboard, paseo, px0, ops, env } from 'fstack';
-import { queryParts } from 'fstack/session';
-// 组合查询/筛选/沉淀/通知，一次执行返回精炼结果；各门面均带不可枚举 .atoms
+import { bmSearch } from 'fstack/capabilities/bm/bm.mjs';
+import { withSessionDb, searchSessions } from 'fstack/capabilities/session/session.mjs';
+
+const hits = await withSessionDb({ query: 'migration', since: '14d' }, (db, timeZone) =>
+  searchSessions(db, { timeZone, query: 'migration', since: '14d' }));
+const note = await bmSearch({ query: 'migration', mode: 'title' });
+// 组合查询/筛选/沉淀/通知，一次执行返回精炼结果；模块函数返回 Promise 或经 withSessionDb 同步取数，必须 await
 EOF
 ```
 
@@ -73,24 +77,24 @@ EOF
 
 **工作站工具**（任意工作机按需启用；本机未启用即入口报 `disabled`，agent 遇到应跳过）：
 
-| 能力 | CLI / 子路径 | 常用命令与核心原子 | 详细说明 |
+| 能力 | CLI / 模块路径 | 常用命令与核心函数 | 详细说明 |
 |---|---|---|---|
-| 记忆 `bm` | `fstack bm` · `fstack/bm` | `search` / `read` / `write` / `observe` / `edit` / `delete` / `ls` / `recent` / `status` / `projects` · `.atoms.runBmCli` | [bm/README.md](capabilities/bm/README.md) |
-| 会话 `session` | `fstack session` · `fstack/session` | `list` / `projects` / `show` / `transcript` / `search` / `calls` / `grep` / `stats` / `import` / `export` · `.atoms.queryParts` / `queryCalls` / `renderTranscript` | [session/README.md](capabilities/session/README.md) · [schema.md](capabilities/session/schema.md) |
-| 联网 `web` | `fstack web` · `fstack/web` | `search` / `fetch` · `.atoms.callExa` / `resolveExaKey` / `fetchViaOpencli` | [web/README.md](capabilities/web/README.md) |
-| 浏览器 `browser` | `fstack browser` · `fstack/browser` | `inspect` / `run` / `network`（`show` / `mock`） / `snapshot` / `cmd`（底层 `@playwright/cli`） | [browser/README.md](capabilities/browser/README.md) |
-| 编排 `paseo` | `fstack paseo` · `fstack/paseo` | `status` / `providers` / `models` / `run` / `send` / `wait` / `logs` / `ls` · `paseo.fanOut` · `.atoms` | [paseo/README.md](capabilities/paseo/README.md) |
-| 代码审阅 `px0` | `fstack px0` · `fstack/px0` | `url` / `open` / `ls` / `stop` · `px0.url` · `.atoms.resolveWorkspaceTarget` / `buildPx0Url` | [px0/README.md](capabilities/px0/README.md) |
-| 运维 `ops` | `fstack doctor` · `fstack link` · `fstack/ops` | `doctor [--fix]` · `link [--dry-run\|--check]` | [ops/README.md](capabilities/ops/README.md) · [playbooks/doctor/SKILL.md](playbooks/doctor/SKILL.md) |
+| 记忆 `bm` | `fstack bm` · `fstack/capabilities/bm/bm.mjs` | `search` / `read` / `write` / `observe` / `edit` / `delete` / `ls` / `recent` / `status` / `projects` · `bmSearch` / `bmRead` / `bmWrite` / `bmObserve` / `bmEdit` / `bmLs` / `bmRecent` / `bmStatus` / `bmDelete` | [bm/README.md](capabilities/bm/README.md) |
+| 会话 `session` | `fstack session` · `fstack/capabilities/session/session.mjs`（同目录 `export.mjs` / `import.mjs`） | `list` / `projects` / `show` / `transcript` / `search` / `calls` / `grep` / `stats` / `import` / `export` · `withSessionDb` + `listSessions` / `searchSessions` / `showSession` / `transcriptSession` / `queryCalls` / `grepParts` / `statsSessions` / `listProjects` · `exportSession` · `runImport` | [session/README.md](capabilities/session/README.md) · [schema.md](capabilities/session/schema.md) |
+| 联网 `web` | `fstack web` · `fstack/capabilities/web/web.mjs` | `search` / `fetch` · `webSearch` / `webFetch` | [web/README.md](capabilities/web/README.md) |
+| 浏览器 `browser` | `fstack browser` · `fstack/capabilities/browser/browser.mjs` | `inspect` / `run` / `network`（`show` / `mock`） / `snapshot` / `cmd`（底层 `@playwright/cli`） · `browserInspect` / `browserRun` / `browserNetwork` / `browserSnapshot` / `browserScreenshot` / `browserCmd` / `browserClose` / `browserSessions` | [browser/README.md](capabilities/browser/README.md) |
+| 编排 `paseo` | `fstack paseo` · `fstack/capabilities/paseo/paseo.mjs` | `status` / `providers` / `models` / `run` / `send` / `wait` / `logs` / `ls` · `paseoFanOut` / `paseoRun` / `paseoSend` / `paseoWait` / `paseoInspect` / `paseoLogs` / `paseoStatus` / `paseoStop` / `paseoArchive` / `paseoLs` / `paseoModels` / `paseoProviders` / `paseoWorkspaces` | [paseo/README.md](capabilities/paseo/README.md) |
+| 代码审阅 `px0` | `fstack px0` · `fstack/capabilities/px0/px0.mjs` | `url` / `open` / `ls` / `stop` · `px0Url` / `px0Open` / `px0State` / `px0Stop` | [px0/README.md](capabilities/px0/README.md) |
+| 运维 `ops` | `fstack doctor` · `fstack link` · `fstack/capabilities/ops/doctor.mjs` / `link.mjs` | `doctor [--fix]` · `link [--dry-run\|--check]` · `runDoctor` / `syncLinks` | [ops/README.md](capabilities/ops/README.md) · [playbooks/doctor/SKILL.md](playbooks/doctor/SKILL.md) |
 
 **宿主 ops**（仅在托管对应数据/服务的那台机启用，如 VPS：`cpr` 路由与账本、`session` 汇库、订阅账号都在宿主机上；其他机器启用也只会看到空数据，不要尝试）：
 
-| 能力 | CLI / 子路径 | 常用命令与核心原子 | 详细说明 |
+| 能力 | CLI / 模块路径 | 常用命令与核心函数 | 详细说明 |
 |---|---|---|---|
-| 路由 `cpr` | `fstack cpr` · `fstack/cpr` | `serve` / `status` · SDK `cpr.config/ledger/createServer` · `.atoms` | [cpr/README.md](capabilities/cpr/README.md) |
-| 看板 `dashboard` | `fstack dashboard` · `fstack/dashboard` | `[--host 127.0.0.1] [--port 8745]` · SDK `dashboard` · `.atoms.queryCprTurns` | [dashboard/README.md](capabilities/dashboard/README.md) |
-| 任务与事件 `jobs` · `events` | `fstack jobs` · `fstack events` · `fstack/jobs` · `fstack/events` | `jobs list\|status\|run\|sync\|disable\|enable\|remove` · `events emit\|list\|dispatch\|prune` · `.atoms` | [jobs/README.md](capabilities/jobs/README.md) · [events/README.md](capabilities/events/README.md) |
-| 通知 `wecom` | `fstack wecom` · `fstack/wecom` | `"<text>"` / `--file <path\|->` / `--dry-run` · `.atoms.postWecomPayload` | [wecom/README.md](capabilities/wecom/README.md) |
+| 路由 `cpr` | `fstack cpr` · `fstack/capabilities/cpr/cpr.mjs` | `serve` / `status` · `resolveCprConfig` / `CprLedger` / `createCprServer` | [cpr/README.md](capabilities/cpr/README.md) |
+| 看板 `dashboard` | `fstack dashboard` · `fstack/capabilities/dashboard/dashboard.mjs` | `[--host 127.0.0.1] [--port 8745]` · `resolveDashboardConfig` / `createDashboardServer` | [dashboard/README.md](capabilities/dashboard/README.md) |
+| 任务与事件 `jobs` · `events` | `fstack jobs` · `fstack events` · `fstack/capabilities/jobs/...` · `fstack/capabilities/events/...` | `jobs list\|status\|run\|sync\|disable\|enable\|remove` · `events emit\|list\|dispatch\|prune` · `loadJobs` / `execJob` / `fireJobTrigger` / `syncJobUnits` / `setJobDisabled` / `removeJob` · `emitEvent` / `listEvents` / `dispatchEvents` / `pruneEvents` | [jobs/README.md](capabilities/jobs/README.md) · [events/README.md](capabilities/events/README.md) |
+| 通知 `wecom` | `fstack wecom` · `fstack/capabilities/wecom/send.mjs` | `"<text>"` / `--file <path\|->` / `--dry-run` · `pushWecom` / `postWecomPayload` | [wecom/README.md](capabilities/wecom/README.md) |
 
 **Web 三层路由与 React SPA 铁律**：
 1. 检索 / 公开静态正文 → `fstack web search|fetch`（Exa）；
@@ -99,3 +103,7 @@ EOF
    - 先 `fstack browser inspect <url>` **1 次**拿到精简交互树 + console error + 失败请求（勿分 4 步调 open/snapshot/console/requests）；
    - 多步表单 / 状态流转 / 列表提取用 `fstack browser run`（`run-code`）**1 次跑完**，勿逐点来回；React 受控输入用 `fill()` / `type()`，勿用 JS 改 `.value`；
    - 网络抓包 / 请求体查看 / 路由 Mock 用 `fstack browser network`（`list` / `show <idx>` / `mock <pattern>`）；每次改动 `browser` 能力或相关 skill 后必须运行 `npm test && npm run eval:browser`。
+
+## omp / 有状态 Eval Kernel 宿主适配
+
+omp 宿主内组合 fstack 走机制而非记忆，零机器全局注册（不写 /node_modules 或 $HOME/node_modules）：eval JS cell 与 `%load` 脚本里直接用 file:// 绝对路径引用 capability 模块，如 `await import('file:///root/.agents/skills/fstack/capabilities/session/session.mjs')`（模块一等函数即 SDK，对象参数，必须 await；session 经 `withSessionDb`）；CLI 组合入口 `fstack run` / `fstack -e` 内则写裸深路径 `fstack/capabilities/<能力>/<模块>.mjs`（`bin/fstack.mjs` 的 `resolveFstackSpecifier` hook 解析，任意 cwd 可用）。改动该机制（package.json exports 通配、`bin/fstack.mjs` `resolveFstackSpecifier`）后必须运行 `npm test && npm run eval:omp`。选路：browser/web/subagent 优先 omp 原生（`browser` 全局、`web_search`、`task`/`workpool`）；bm/session/events/jobs/cpr/dashboard/paseo/px0/wecom 为增量能力照常直调。

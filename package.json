@@ -13,27 +13,12 @@
     "playbooks/",
     "principles/",
     "config.example.json",
-    "index.mjs",
     "SKILL.md",
     "README.md",
     "LICENSE",
     "THIRD_PARTY_NOTICES.md"
   ],
   "exports": {
-    ".": "./index.mjs",
-    "./core": "./capabilities/core/env.mjs",
-    "./session": "./capabilities/session/index.mjs",
-    "./bm": "./capabilities/bm/bm.mjs",
-    "./web": "./capabilities/web/web.mjs",
-    "./wecom": "./capabilities/wecom/send.mjs",
-    "./events": "./capabilities/events/events.mjs",
-    "./jobs": "./capabilities/jobs/jobs.mjs",
-    "./cpr": "./capabilities/cpr/index.mjs",
-    "./dashboard": "./capabilities/dashboard/server.mjs",
-    "./paseo": "./capabilities/paseo/paseo.mjs",
-    "./browser": "./capabilities/browser/browser.mjs",
-    "./px0": "./capabilities/px0/px0.mjs",
-    "./ops": "./capabilities/ops/index.mjs",
     "./capabilities/*": "./capabilities/*"
   },
   "bin": {
@@ -43,6 +28,7 @@
     "test": "node --test test/*.test.mjs",
     "eval:browser": "node evals/browser/run-browser-evals.mjs",
     "eval:px0": "node evals/px0/run-px0-evals.mjs",
-    "evals": "npm run eval:browser && npm run eval:px0"
+    "eval:omp": "node evals/omp/run-omp-evals.mjs",
+    "evals": "npm run eval:browser && npm run eval:px0 && npm run eval:omp"
   }
 }

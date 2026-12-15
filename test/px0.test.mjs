@@ -191,7 +191,7 @@ test('px0 SDK and CLI register workspaces, enforce Origin header, list/stop, and
     });
     assert.equal(cliOut.stdout.trim(), 'https://px0.example.test/w/abc123def456/?path=docs%2Fguide.md&line=2');
 
-    const sdkOut = await execFileAsync(BIN_PATH, ['-e', `import { px0 } from 'fstack'; import { px0State } from 'fstack/px0'; const r1 = await px0.ls(); const r2 = await px0State(); console.log(r1.items.length + ',' + r2.items.length);`], {
+    const sdkOut = await execFileAsync(BIN_PATH, ['-e', `import { px0State, px0Url } from 'fstack/capabilities/px0/px0.mjs'; const r1 = await px0State(); const r2 = await px0State(); console.log(r1.items.length + ',' + r2.items.length);`], {
       cwd: root,
       env: { ...process.env, HOME: root, FSTACK_HOME: fstackHome },
       encoding: 'utf8',
