@@ -6,7 +6,8 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { assertCapabilityEnabled, dayInTimeZone, expandHome, isCliMain, loadConfig, resolveHome, resolveTimeZone } from '../core/env.mjs';
+import { assertCapabilityEnabled, dayInTimeZone, expandHome, isCliMain, loadConfig, loadEnv, resolveHome, resolveTimeZone } from '../core/env.mjs';
+import { createSubscriptionFetcher } from './subscriptions.mjs';
 import {
   listSessions,
   openSessionsReadOnly,
@@ -22,6 +23,7 @@ const MIME_TYPES = {
   '.js': 'text/javascript; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.json': 'application/json; charset=utf-8',
+  '.woff2': 'font/woff2',
 };
 
 function sendJson(res, status, payload) {
@@ -156,10 +158,12 @@ export function queryCprUsageByDay(cprDb, { days = 14, tenant, timeZone } = {}) 
 export function resolveDashboardConfig({ homeDir, config, env = process.env } = {}) {
   const fstackHome = homeDir ? path.resolve(homeDir) : resolveHome(env);
   const cfg = config ?? loadConfig({ homeDir: fstackHome, env });
+  loadEnv({ homeDir: fstackHome, config: cfg, env });
   assertCapabilityEnabled(cfg, 'dashboard', false);
   const dash = cfg.dashboard || {};
   const cprDbRaw = dash.cpr_db || cfg.cpr?.db_path || '';
   const sessDbRaw = dash.sessions_db || cfg.session?.db_path || '';
+  const backends = Array.isArray(cfg.cpr?.backends) ? cfg.cpr.backends : [];
   return {
     homeDir: fstackHome,
     timeZone: resolveTimeZone({ config: cfg, env }),
@@ -167,16 +171,34 @@ export function resolveDashboardConfig({ homeDir, config, env = process.env } = 
     port: Number(dash.listen?.port ?? 8745),
     cprDbPath: cprDbRaw ? path.resolve(expandHome(cprDbRaw, env)) : path.join(fstackHome, 'data', 'cpr.db'),
     sessionsDbPath: sessDbRaw ? path.resolve(expandHome(sessDbRaw, env)) : path.join(fstackHome, 'data', 'sessions.db'),
+    subscriptionCachePath: dash.subscriptions_cache === false
+      ? null
+      : (dash.subscriptions_cache ? path.resolve(expandHome(dash.subscriptions_cache, env)) : path.join(fstackHome, 'data', 'subscriptions-cache.json')),
+    backends,
+    googleAi: dash.google_ai && typeof dash.google_ai === 'object' ? dash.google_ai : { enabled: false },
+    env,
     cprConfig: {
-      backends: (cfg.cpr?.backends || []).map((b) => ({ name: b.name, family: b.family, base_url: b.base_url })),
+      backends: backends.map((b) => ({ name: b.name, family: b.family, base_url: b.base_url })),
       models: (cfg.cpr?.models || []).map((m) => m.id),
       tenants: (cfg.cpr?.tenants || []).map((t) => t.name),
     },
   };
 }
 
-export function createDashboardServer(dashConfig) {
-  const server = http.createServer((req, res) => {
+export function createDashboardServer(dashConfig, opts = {}) {
+  const subscriptionFetcher = createSubscriptionFetcher({
+    backends: dashConfig.backends || [],
+    googleAi: dashConfig.googleAi,
+    env: opts.env ?? dashConfig.env ?? process.env,
+    timeZone: dashConfig.timeZone,
+    fetchImpl: opts.fetchImpl,
+    runAgyUsage: opts.runAgyUsage,
+    now: opts.now,
+    cacheTtlMs: opts.subscriptionCacheTtlMs,
+    timeoutMs: opts.subscriptionTimeoutMs,
+    cachePath: opts.subscriptionCachePath !== undefined ? opts.subscriptionCachePath : dashConfig.subscriptionCachePath,
+  });
+  const server = http.createServer(async (req, res) => {
     let url;
     try {
       url = new URL(req.url || '/', 'http://127.0.0.1');
@@ -194,6 +216,17 @@ export function createDashboardServer(dashConfig) {
 
     if (url.pathname === '/api/health') {
       return sendJson(res, 200, { ok: true });
+    }
+
+    if (url.pathname === '/api/subscriptions') {
+      const force = url.searchParams.get('refresh') === '1';
+      const wait = url.searchParams.get('wait') === '1';
+      try {
+        const payload = await subscriptionFetcher.get({ force, wait });
+        return sendJson(res, 200, payload);
+      } catch (error) {
+        return sendJson(res, 500, { error: error?.message || 'failed to fetch subscriptions' });
+      }
     }
 
     if (url.pathname === '/api/overview') {

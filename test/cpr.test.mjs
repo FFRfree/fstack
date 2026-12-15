@@ -151,3 +151,66 @@ test('cpr handles tenant auth, model translation, sticky affinity, SSE usage, an
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('cpr skips disabled backends and fails over on 402/401 from unrenewed backend', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fstack-cpr-unrenewed-'));
+  let disabledCalled = 0;
+  const upDisabled = await makeMockUpstream((_req, res) => {
+    disabledCalled += 1;
+    res.writeHead(200);
+    res.end('{}');
+  });
+  const upExpired = await makeMockUpstream((_req, res) => {
+    res.writeHead(402, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ error: { message: 'subscription expired' } }));
+  });
+  const upHealthy = await makeMockUpstream((_req, res) => {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({
+      id: 'chat-ok',
+      choices: [{ message: { role: 'assistant', content: 'ok from healthy' } }],
+      usage: { prompt_tokens: 5, completion_tokens: 2 },
+    }));
+  });
+
+  const env = { T_KEY: 't-secret', K1: 'k1', K2: 'k2', K3: 'k3' };
+  const cfg = resolveCprConfig({
+    homeDir: dir,
+    env,
+    config: {
+      capabilities: { cpr: true },
+      cpr: {
+        db_path: path.join(dir, 'cpr.db'),
+        tenants: [{ name: 'main', key_env: 'T_KEY' }],
+        backends: [
+          { name: 'b-disabled', family: 'f', enabled: false, base_url: upDisabled.url, key_env: 'K1' },
+          { name: 'b-expired', family: 'f', base_url: upExpired.url, key_env: 'K2' },
+          { name: 'b-healthy', family: 'f', base_url: upHealthy.url, key_env: 'K3' },
+        ],
+        models: [{ id: 'm1', backends: { f: 'm1' } }],
+      },
+    },
+  });
+
+  const cpr = createCprServer(cfg, { env });
+  await new Promise((resolve) => cpr.server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${cpr.server.address().port}`;
+
+  try {
+    const r = await fetch(`${base}/v1/chat/completions`, {
+      method: 'POST',
+      headers: { authorization: 'Bearer t-secret', 'content-type': 'application/json', 'x-session-id': 's-unrenewed' },
+      body: JSON.stringify({ model: 'm1', messages: [{ role: 'user', content: 'hi' }] }),
+    });
+    assert.equal(r.status, 200);
+    const body = await r.json();
+    assert.equal(body.choices[0].message.content, 'ok from healthy');
+    assert.equal(disabledCalled, 0);
+  } finally {
+    await cpr.close();
+    upDisabled.server.close();
+    upExpired.server.close();
+    upHealthy.server.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

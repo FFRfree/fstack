@@ -189,7 +189,7 @@ function forwardSingleAttempt({
 
     const upstreamReq = transport.request(target, { method: 'POST', headers: outHeaders }, (upRes) => {
       const status = upRes.statusCode || 502;
-      const retryable = status === 403 || status === 429 || status >= 500;
+      const retryable = status === 401 || status === 402 || status === 403 || status === 429 || status >= 500;
       if (retryable) {
         const chunks = [];
         let size = 0;
@@ -198,12 +198,15 @@ function forwardSingleAttempt({
           if (size <= 256 * 1024) chunks.push(c);
         });
         upRes.on('end', () => {
+          const errorKind = status === 401
+            ? 'auth'
+            : (status === 402 || status === 403 || status === 429 ? 'quota' : 'upstream_5xx');
           finish({
             retryable: true,
             status,
             headers: upRes.headers,
             body: Buffer.concat(chunks),
-            errorKind: status === 403 || status === 429 ? 'quota' : 'upstream_5xx',
+            errorKind,
           });
         });
         upRes.on('error', (err) => {
@@ -277,6 +280,7 @@ function forwardSingleAttempt({
 export function validateBackendKeys(cprConfig, env = process.env) {
   const missing = [];
   for (const b of cprConfig.backends || []) {
+    if (b.enabled === false) continue;
     if (b.key_env && !(typeof env[b.key_env] === 'string' && env[b.key_env].trim().length > 0)) {
       missing.push({ name: b.name, keyEnv: b.key_env });
     }
@@ -332,6 +336,7 @@ export function createCprServer(cprConfig, { env = process.env, ledger: external
   const selectCandidates = (tenant, modelId, identity) => {
     const modelEntry = cprConfig.models.find((m) => m.id === modelId);
     let eligible = cprConfig.backends.filter((b) => {
+      if (b.enabled === false) return false;
       if (Array.isArray(tenant.backends) && !tenant.backends.includes(b.name)) return false;
       if (modelEntry?.backends) {
         return Boolean(modelEntry.backends[b.name] || modelEntry.backends[b.family]);
@@ -379,7 +384,8 @@ export function createCprServer(cprConfig, { env = process.env, ledger: external
         backends: cprConfig.backends.map((b) => ({
           name: b.name,
           family: b.family,
-          healthy: (cooldownUntil.get(b.name) ?? 0) <= now,
+          enabled: b.enabled !== false,
+          healthy: b.enabled !== false && (cooldownUntil.get(b.name) ?? 0) <= now,
           cooldown_until: cooldownUntil.get(b.name) || null,
         })),
       });

@@ -49,6 +49,7 @@ const DEFAULT_CONFIG = {
     listen: { host: '127.0.0.1', port: 8745 },
     cpr_db: '',
     sessions_db: '',
+    google_ai: { enabled: false, command: 'agy', name: 'google-ai' },
   },
   events: {
     db_path: '',

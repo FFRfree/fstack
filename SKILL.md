@@ -71,19 +71,26 @@ EOF
 
 （也支持 `fstack -e "<code>"` 与 `fstack run script.mjs`；第三方 `opencli` 仅在 `web.fetch` 自动兜底集成，多步交互/站点子命令直接调原生 `opencli <站点> ...`；启用 `events` / `session.sync` 后，由 `fstack jobs sync` 统一托管与回收相关 systemd timer/service，包括 `fstack-event-dispatch.timer` 与 `fstack-sync-sessions.timer`。）
 
+**工作站工具**（任意工作机按需启用；本机未启用即入口报 `disabled`，agent 遇到应跳过）：
+
 | 能力 | CLI / 子路径 | 常用命令与核心原子 | 详细说明 |
 |---|---|---|---|
 | 记忆 `bm` | `fstack bm` · `fstack/bm` | `search` / `read` / `write` / `observe` / `edit` / `delete` / `ls` / `recent` / `status` / `projects` · `.atoms.runBmCli` | [bm/README.md](capabilities/bm/README.md) |
 | 会话 `session` | `fstack session` · `fstack/session` | `list` / `projects` / `show` / `transcript` / `search` / `calls` / `grep` / `stats` / `import` / `export` · `.atoms.queryParts` / `queryCalls` / `renderTranscript` | [session/README.md](capabilities/session/README.md) · [schema.md](capabilities/session/schema.md) |
 | 联网 `web` | `fstack web` · `fstack/web` | `search` / `fetch` · `.atoms.callExa` / `resolveExaKey` / `fetchViaOpencli` | [web/README.md](capabilities/web/README.md) |
 | 浏览器 `browser` | `fstack browser` · `fstack/browser` | `inspect` / `run` / `network`（`show` / `mock`） / `snapshot` / `cmd`（底层 `@playwright/cli`） | [browser/README.md](capabilities/browser/README.md) |
+| 编排 `paseo` | `fstack paseo` · `fstack/paseo` | `status` / `providers` / `models` / `run` / `send` / `wait` / `logs` / `ls` · `paseo.fanOut` · `.atoms` | [paseo/README.md](capabilities/paseo/README.md) |
+| 代码审阅 `px0` | `fstack px0` · `fstack/px0` | `url` / `open` / `ls` / `stop` · `px0.url` · `.atoms.resolveWorkspaceTarget` / `buildPx0Url` | [px0/README.md](capabilities/px0/README.md) |
+| 运维 `ops` | `fstack doctor` · `fstack link` · `fstack/ops` | `doctor [--fix]` · `link [--dry-run\|--check]` | [ops/README.md](capabilities/ops/README.md) · [playbooks/doctor/SKILL.md](playbooks/doctor/SKILL.md) |
+
+**宿主 ops**（仅在托管对应数据/服务的那台机启用，如 VPS：`cpr` 路由与账本、`session` 汇库、订阅账号都在宿主机上；其他机器启用也只会看到空数据，不要尝试）：
+
+| 能力 | CLI / 子路径 | 常用命令与核心原子 | 详细说明 |
+|---|---|---|---|
 | 路由 `cpr` | `fstack cpr` · `fstack/cpr` | `serve` / `status` · SDK `cpr.config/ledger/createServer` · `.atoms` | [cpr/README.md](capabilities/cpr/README.md) |
 | 看板 `dashboard` | `fstack dashboard` · `fstack/dashboard` | `[--host 127.0.0.1] [--port 8745]` · SDK `dashboard` · `.atoms.queryCprTurns` | [dashboard/README.md](capabilities/dashboard/README.md) |
 | 任务与事件 `jobs` · `events` | `fstack jobs` · `fstack events` · `fstack/jobs` · `fstack/events` | `jobs list\|status\|run\|sync\|disable\|enable\|remove` · `events emit\|list\|dispatch\|prune` · `.atoms` | [jobs/README.md](capabilities/jobs/README.md) · [events/README.md](capabilities/events/README.md) |
-| 编排 `paseo` | `fstack paseo` · `fstack/paseo` | `status` / `providers` / `models` / `run` / `send` / `wait` / `logs` / `ls` · `paseo.fanOut` · `.atoms` | [paseo/README.md](capabilities/paseo/README.md) |
-| 代码审阅 `px0` | `fstack px0` · `fstack/px0` | `url` / `open` / `ls` / `stop` · `px0.url` · `.atoms.resolveWorkspaceTarget` / `buildPx0Url` | [px0/README.md](capabilities/px0/README.md) |
 | 通知 `wecom` | `fstack wecom` · `fstack/wecom` | `"<text>"` / `--file <path\|->` / `--dry-run` · `.atoms.postWecomPayload` | [wecom/README.md](capabilities/wecom/README.md) |
-| 运维 `ops` | `fstack doctor` · `fstack link` · `fstack/ops` | `doctor [--fix]` · `link [--dry-run\|--check]` | [ops/README.md](capabilities/ops/README.md) · [playbooks/doctor/SKILL.md](playbooks/doctor/SKILL.md) |
 
 **Web 三层路由与 React SPA 铁律**：
 1. 检索 / 公开静态正文 → `fstack web search|fetch`（Exa）；

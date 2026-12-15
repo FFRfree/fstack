@@ -20,4 +20,9 @@ This repository includes adapted engineering principles and playbooks from the f
      - `playbooks/matt-grill-me/`
      - `playbooks/matt-improve-architecture/`
 
-Please refer to each upstream repository for its respective license terms and notices.
+3. **Anton Font (Google Fonts)**
+   - Source: <https://fonts.google.com/specimen/Anton>
+   - Included in: `capabilities/dashboard/public/fonts/` (bundled `.woff2` files)
+   - License: SIL Open Font License 1.1
+
+Please refer to each upstream repository (or font foundry) for its respective license terms and notices.

@@ -1,29 +1,70 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script>
+    (function () {
+      var t = localStorage.getItem('hh-theme');
+      if (t !== 'light' && t !== 'dark') {
+        t = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      }
+      document.documentElement.dataset.theme = t;
+      var m = document.querySelector('meta[name="theme-color"]');
+      if (m) m.content = t === 'light' ? '#f5f5f5' : '#000000';
+    })();
+  </script>
+  <meta name="theme-color" content="#000000" />
   <title>fstack Dashboard</title>
   <link rel="stylesheet" href="/app.css" />
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">fstack</div>
-    <nav class="tabs" id="tabs">
-      <button data-tab="overview" class="active">Overview</button>
-      <button data-tab="sessions">Sessions</button>
-      <button data-tab="turns">Turns</button>
-      <button data-tab="usage">Usage</button>
-    </nav>
-    <div class="meta" id="top-meta"></div>
-  </header>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand-wrap">
+        <span class="brand-mark" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+          </svg>
+        </span>
+        <div class="brand-copy">
+          <span class="brand-kicker">CODING PLAN ROUTER</span>
+          <div class="brand">FSTACK <em>CPR</em></div>
+        </div>
+      </div>
 
-  <main class="container">
-    <section id="tab-overview" class="panel active"></section>
-    <section id="tab-sessions" class="panel"></section>
-    <section id="tab-turns" class="panel"></section>
-    <section id="tab-usage" class="panel"></section>
-  </main>
+      <div class="topbar-actions">
+        <span class="meta-pill" id="top-meta">LOADING…</span>
+        <button class="ico-btn" id="theme-toggle" type="button" title="切换明暗模式" aria-label="切换明暗模式">
+          <span class="ico-sun" aria-hidden="true">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
+            </svg>
+          </span>
+          <span class="ico-moon" aria-hidden="true">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+          </span>
+        </button>
+      </div>
+    </header>
+
+    <nav class="tabs" id="tabs" aria-label="控制台视图">
+      <button data-tab="overview" class="active" type="button">Overview</button>
+      <button data-tab="sessions" type="button">Sessions</button>
+      <button data-tab="turns" type="button">Turns</button>
+      <button data-tab="usage" type="button">Usage</button>
+    </nav>
+
+    <main class="container">
+      <section id="tab-overview" class="panel active"></section>
+      <section id="tab-sessions" class="panel"></section>
+      <section id="tab-turns" class="panel"></section>
+      <section id="tab-usage" class="panel"></section>
+    </main>
+  </div>
 
   <script type="module" src="/app.js"></script>
 </body>
