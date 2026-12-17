@@ -79,7 +79,7 @@ Files starting with `_` in `tasks/` are ignored. Keep prompts free of hints that
 
 ## Review & regression workflow (`judge.mjs` & `report.mjs`)
 
-1. **LLM Judge** (`judge.mjs`): reviews trajectories with a stronger model (`cpr/qwen3.8-max`, fallback `cpr/glm-5.3`, no tools, clean temp dir) against `rubric` and `idealCalls` and writes `judgment.json` per run (`detour`, `wastedContext`, `misleadingDocs`, `rubricScores`, `verdict`, `suggestions`).
+1. **LLM Judge** (`judge.mjs`): reviews trajectories with a stronger model (`cpr/deepseek-v4-pro`, fallback `cpr/glm-5.3`, no tools, clean temp dir) against `rubric` and `idealCalls` and writes `judgment.json` per run (`detour`, `wastedContext`, `misleadingDocs`, `rubricScores`, `verdict`, `suggestions`).
    ```bash
    node evals/blackbox/judge.mjs evals/blackbox/runs/<ts> --only all        # or failed | overbudget | sample
    ```

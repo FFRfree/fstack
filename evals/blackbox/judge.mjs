@@ -16,7 +16,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { readEnvVar, which } from './lib/sandbox.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-export const DEFAULT_JUDGE_MODEL = 'cpr/qwen3.8-max';
+export const DEFAULT_JUDGE_MODEL = 'cpr/deepseek-v4-pro';
 export const DEFAULT_FALLBACK_MODEL = 'cpr/glm-5.3';
 
 const clip = (s, n) => {
