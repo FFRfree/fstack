@@ -1,38 +1,21 @@
-#!/usr/bin/env node
+import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
-import { startBrowserEvalFixtures } from './fixtures.mjs';
-import { browserInspect, browserNetwork, browserRun, browserClose } from '../../capabilities/browser/browser.mjs';
+import { startBrowserEvalFixtures } from './fixtures/browser-target.mjs';
+import { browserInspect, browserNetwork, browserRun, browserClose } from '../capabilities/browser/browser.mjs';
+import { findExecutable } from '../capabilities/ops/doctor.mjs';
 
-const execFileAsync = promisify(execFile);
+// Deterministic browser cases ported from evals/browser. They drive the real `fstack browser` CLI / SDK against
+// an ephemeral local target. The agent-level browser task lives in evals/blackbox/tasks/browser-spa-debug.mjs.
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const REPO_ROOT = path.resolve(__dirname, '../..');
+const REPO_ROOT = path.resolve(__dirname, '..');
 const FSTACK_BIN = path.join(REPO_ROOT, 'bin', 'fstack.mjs');
-
-function parseEvalArgs(argv) {
-  const opts = { live: false, json: false, caseName: '' };
-  for (let i = 0; i < argv.length; i += 1) {
-    const a = argv[i];
-    if (a === '--live') { opts.live = true; continue; }
-    if (a === '--json') { opts.json = true; continue; }
-    if (a === '--case' && argv[i + 1]) { opts.caseName = argv[i + 1]; i += 1; continue; }
-    if (a.startsWith('--case=')) { opts.caseName = a.slice('--case='.length); continue; }
-    if (a === '-h' || a === '--help') {
-      process.stdout.write(
-        'Usage: node evals/browser/run-browser-evals.mjs [--case <name>] [--live] [--json]\n' +
-        'Cases: spa-debug, complex-dom, network-capture-mock, sdk-composition' +
-        ' (plus live-smoke with --live)\n',
-      );
-      process.exit(0);
-    }
-  }
-  return opts;
-}
+const LIVE = process.env.FSTACK_LIVE === '1';
 
 function createRunner(env, cwd) {
   const stats = { steps: 0, maxOutputChars: 0 };
@@ -52,15 +35,10 @@ function createRunner(env, cwd) {
           resolve({ stdout: String(stdout || ''), stderr: String(stderr || '') });
         },
       );
-      if (stdin !== null) {
-        child.stdin.end(stdin);
-      }
+      if (stdin !== null) child.stdin.end(stdin);
     });
     stats.maxOutputChars = Math.max(stats.maxOutputChars, res.stdout.length);
-    return {
-      ...res,
-      data: parseJson ? JSON.parse(res.stdout) : null,
-    };
+    return { ...res, data: parseJson ? JSON.parse(res.stdout) : null };
   }
   return { cli, stats };
 }
@@ -152,16 +130,13 @@ async function runComplexDomCase(ctx) {
   const { cli, stats } = createRunner(ctx.env, ctx.cwd);
   try {
     const init = await cli(['inspect', ctx.urls.dom, '-s', session, '--json']);
-    // textPreview now traverses Shadow DOM and same-origin iframe in document order
     assert.match(init.data.textPreview, /Unlock Vault sealed/);
     assert.match(init.data.textPreview, /Embedded Frame Panel/);
-    // Default compact snapshot preserves Shadow DOM & iframe text nodes + baseURI
     assert.match(init.data.snapshot, /- text: sealed/);
     assert.match(init.data.snapshot, /- iframe \[ref=/);
     assert.match(init.data.snapshot, /\/baseURI: .*\/frame/);
     assert.match(init.data.snapshot, /- generic \[ref=[^\]]+\]: locked/);
 
-    // Interact across 30-level wrapper, Open Shadow DOM, and iframe
     const afterUnlock = await cli(
       ['run', '-s', session, '--snapshot', '--json', '-'],
       {
@@ -177,16 +152,13 @@ async function runComplexDomCase(ctx) {
       },
     );
     assert.equal(afterUnlock.data.result.deepBtn, 'Deep Nested Ping (OK)');
-    // Default compacted snapshot (without --all) preserves revealed Shadow DOM & iframe secrets
     assert.match(afterUnlock.data.snapshot, /SHADOW-VAULT-OPEN-773/);
     assert.match(afterUnlock.data.snapshot, /IFRAME-TOKEN-9941/);
 
-    // --find 137 must NOT falsely match [ref=f1e137] ("Inspect #17")
     const find137 = await cli(['snapshot', '-s', session, '--find', '137', '--json']);
     assert.match(find137.data.snapshot, /SECRET-ROW-137-OMEGA/);
     assert.equal(find137.data.snapshot.includes('Inspect #17'), false);
 
-    // Open <dialog> on row 137 and verify --find dialog returns full subtree in 1 call
     await cli(
       ['run', '-s', session, '--json', '-'],
       {
@@ -201,7 +173,6 @@ async function runComplexDomCase(ctx) {
     assert.match(findDialog.data.snapshot, /Verified code: SECRET-ROW-137-OMEGA/);
     assert.match(findDialog.data.snapshot, /Close Modal/);
 
-    // --all --max-lines 180 scales char budget instead of truncating at 6000 chars
     const allSnap = await cli(['snapshot', '-s', session, '--all', '--max-lines', '180', '--json']);
     assert.ok(allSnap.data.lines >= 120, `expected >= 120 lines with --all --max-lines 180, got ${allSnap.data.lines}`);
 
@@ -222,7 +193,6 @@ async function runNetworkCaptureCase(ctx) {
     assert.ok(list1.data.requests.some((r) => r.url.includes('/api/v1/items') && r.status === 200));
     assert.ok(list1.data.requests.some((r) => r.url.includes('/api/v1/secret-config') && r.status === 403));
 
-    // Trigger POST /api/v1/telemetry
     const postRun = await cli(
       ['run', '-s', session, '--check', '--json', '-'],
       {
@@ -241,18 +211,15 @@ async function runNetworkCaptureCase(ctx) {
     const postEntry = postList.data.requests.find((r) => r.method === 'POST');
     assert.ok(postEntry && postEntry.index, 'expected numbered POST /api/v1/telemetry request');
 
-    // Single round-trip inspection via `network show <index>`
     const show = await cli(['network', 'show', String(postEntry.index), '-s', session, '--json']);
     assert.match(show.data.details, /x-telemetry-key:\s*tkey-2026-xyz/i);
     assert.match(show.data.requestBody, /"event":"manual_probe"/);
     assert.match(show.data.responseBody, /"ackId":"ACK-8821"/);
 
-    // `cmd route --help` must forward --help to playwright-cli rather than printing fstack help
     const routeHelp = await cli(['cmd', '-s', session, 'route', '--help'], { parseJson: false });
     assert.match(routeHelp.stdout, /playwright-cli route <pattern>/);
     assert.match(routeHelp.stdout, /--status/);
 
-    // Mock /api/v1/secret-config -> 200, reload, verify UI & zero newFailedRequests
     await cli([
       'network', 'mock', '**/api/v1/secret-config', '-s', session,
       '--status', '200',
@@ -285,10 +252,7 @@ async function runNetworkCaptureCase(ctx) {
 
 async function runSdkCase(ctx) {
   const session = 'eval-sdk';
-  const prevHome = process.env.FSTACK_HOME;
-  process.env.FSTACK_HOME = ctx.homeDir;
   let steps = 0;
-  let maxOutputChars = 0;
   try {
     const inspected = await browserInspect({
       url: ctx.urls.net,
@@ -297,7 +261,6 @@ async function runSdkCase(ctx) {
       waitText: 'Config locked',
     });
     steps += 1;
-    maxOutputChars = Math.max(maxOutputChars, inspected.snapshot.length);
     assert.equal(inspected.failedRequests.length, 1);
 
     const net = await browserNetwork({ session, homeDir: ctx.homeDir, filter: 'items' });
@@ -322,11 +285,9 @@ async function runSdkCase(ctx) {
     const closed = await browserClose({ session, homeDir: ctx.homeDir });
     steps += 1;
     assert.equal(closed.status, 'closed');
-    return { steps, maxOutputChars };
+    return { steps };
   } finally {
     await browserClose({ session, homeDir: ctx.homeDir }).catch(() => {});
-    if (prevHome === undefined) delete process.env.FSTACK_HOME;
-    else process.env.FSTACK_HOME = prevHome;
   }
 }
 
@@ -343,96 +304,52 @@ async function runLiveSmokeCase(ctx) {
   }
 }
 
-async function main() {
-  const opts = parseEvalArgs(process.argv.slice(2));
-  const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fstack-browser-eval-home-'));
-  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'fstack-browser-eval-cwd-'));
-  fs.writeFileSync(path.join(homeDir, 'config.json'), JSON.stringify({ capabilities: { browser: true } }));
+const hasPlaywright = Boolean(findExecutable(process.env.FSTACK_BROWSER_BIN || 'playwright-cli', process.env));
 
-  const env = { ...process.env, FSTACK_HOME: homeDir };
-  const fixtures = await startBrowserEvalFixtures();
-  const ctx = { homeDir, cwd, env, urls: fixtures.urls };
+describe('browser deterministic e2e', { skip: hasPlaywright ? false : 'playwright-cli not found in PATH' }, () => {
+  let homeDir;
+  let cwd;
+  let fixtures;
+  let ctx;
 
-  const allCases = [
-    { name: 'spa-debug', fn: runSpaDebugCase },
-    { name: 'complex-dom', fn: runComplexDomCase },
-    { name: 'network-capture-mock', fn: runNetworkCaptureCase },
-    { name: 'sdk-composition', fn: runSdkCase },
-    ...(opts.live ? [{ name: 'live-smoke', fn: runLiveSmokeCase }] : []),
-  ];
+  before(async () => {
+    homeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fstack-browser-eval-home-'));
+    cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'fstack-browser-eval-cwd-'));
+    fs.writeFileSync(path.join(homeDir, 'config.json'), JSON.stringify({ capabilities: { browser: true } }));
+    fixtures = await startBrowserEvalFixtures();
+    ctx = { homeDir, cwd, env: { ...process.env, FSTACK_HOME: homeDir }, urls: fixtures.urls };
+  });
 
-  const selected = opts.caseName
-    ? allCases.filter((c) => c.name === opts.caseName)
-    : allCases;
-  if (selected.length === 0) {
-    process.stderr.write(`Unknown eval case "${opts.caseName}"\n`);
-    await fixtures.close();
+  after(async () => {
+    await fixtures?.close();
     fs.rmSync(homeDir, { recursive: true, force: true });
     fs.rmSync(cwd, { recursive: true, force: true });
-    process.exit(2);
-  }
+  });
 
-  const results = [];
-  let failed = 0;
-  try {
-    for (const c of selected) {
-      const t0 = Date.now();
-      try {
-        const metrics = await c.fn(ctx);
-        results.push({
-          name: c.name,
-          ok: true,
-          elapsedMs: Date.now() - t0,
-          steps: metrics.steps,
-          maxOutputChars: metrics.maxOutputChars,
-        });
-      } catch (err) {
-        failed += 1;
-        results.push({
-          name: c.name,
-          ok: false,
-          elapsedMs: Date.now() - t0,
-          error: err instanceof Error ? err.message : String(err),
-        });
-      }
-    }
+  it('spa-debug: hydration, console errors, failed requests, delta --check, screenshot isolation', async () => {
+    await runSpaDebugCase(ctx);
+  });
 
-    // Verify cwd stayed clean and no browser sessions leaked
-    const cwdFiles = fs.readdirSync(cwd);
-    const { cli } = createRunner(env, cwd);
+  it('complex-dom: shadow DOM, iframe, --find subtree, --all --max-lines', async () => {
+    await runComplexDomCase(ctx);
+  });
+
+  it('network-capture-mock: structured network list, show, mock/unmock reload', async () => {
+    await runNetworkCaptureCase(ctx);
+  });
+
+  it('sdk-composition: browserInspect/Network/Run/Close deep-path module API', async () => {
+    await runSdkCase(ctx);
+  });
+
+  it('hygiene-check: cwd clean and no leaked browser sessions', async () => {
+    assert.deepEqual(fs.readdirSync(cwd), [], 'cwd must stay clean');
+    const { cli } = createRunner(ctx.env, cwd);
     const sessionsRes = await cli(['sessions', '--json']).catch(() => ({ data: { browsers: [] } }));
-    const leakedSessions = (sessionsRes.data?.browsers || []).map((b) => b.name);
-    if (cwdFiles.length > 0 || leakedSessions.length > 0) {
-      failed += 1;
-      results.push({
-        name: 'hygiene-check',
-        ok: false,
-        elapsedMs: 0,
-        error: `cwdFiles=${JSON.stringify(cwdFiles)}, leakedSessions=${JSON.stringify(leakedSessions)}`,
-      });
-    } else {
-      results.push({ name: 'hygiene-check', ok: true, elapsedMs: 0, steps: 1, maxOutputChars: 0 });
-    }
-  } finally {
-    await fixtures.close();
-    fs.rmSync(homeDir, { recursive: true, force: true });
-    fs.rmSync(cwd, { recursive: true, force: true });
-  }
+    assert.deepEqual((sessionsRes.data?.browsers || []).map((b) => b.name), [], 'no browser sessions may leak');
+  });
 
-  if (opts.json) {
-    process.stdout.write(`${JSON.stringify({ ok: failed === 0, results }, null, 2)}\n`);
-  } else {
-    process.stdout.write('\nBrowser Evals Scorecard:\n');
-    for (const r of results) {
-      const badge = r.ok ? 'PASS' : 'FAIL';
-      const meta = r.ok
-        ? `steps=${r.steps ?? 0}, maxOut=${r.maxOutputChars ?? 0}c, ${r.elapsedMs}ms`
-        : r.error;
-      process.stdout.write(`  [${badge}] ${r.name.padEnd(22)} ${meta}\n`);
-    }
-  }
-
-  process.exitCode = failed === 0 ? 0 : 1;
-}
-
-await main();
+  it('live-smoke: inspect a real public page', { skip: LIVE ? false : 'set FSTACK_LIVE=1 to run host live smoke' }, async () => {
+    await runLiveSmokeCase(ctx);
+  });
+});

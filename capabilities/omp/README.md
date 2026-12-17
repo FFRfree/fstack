@@ -13,7 +13,6 @@
 ## 验证
 
 ```bash
-npm test                                      # 包面不变量（exports 仅通配、零注册回归）
-npm run eval:omp                              # file-resolution + 黑盒 agent-sdk-in-eval
-node evals/omp/run-omp-evals.mjs --case agent-sdk-in-eval   # 黑盒单跑
+npm test                                      # 包面不变量 + file:// / fstack -e 确定性契约（test/omp-contract.test.mjs）
+node evals/blackbox/run.mjs --task omp-eval-sdk --models cpr/glm-5.3-flash --repeat 1   # 黑盒单跑（eval kernel 内 SDK）
 ```

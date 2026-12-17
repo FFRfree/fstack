@@ -26,9 +26,8 @@
   },
   "scripts": {
     "test": "node --test test/*.test.mjs",
-    "eval:browser": "node evals/browser/run-browser-evals.mjs",
-    "eval:px0": "node evals/px0/run-px0-evals.mjs",
-    "eval:omp": "node evals/omp/run-omp-evals.mjs",
-    "evals": "npm run eval:browser && npm run eval:px0 && npm run eval:omp"
+    "eval:blackbox": "node evals/blackbox/run.mjs",
+    "evals": "npm run eval:blackbox",
+    "verify": "node evals/verify.mjs"
   }
 }

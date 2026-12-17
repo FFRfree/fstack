@@ -106,12 +106,12 @@ await browserClose({ session: 'spa' });
 - `assertBrowserUrl(url, { allowLocal })` 仅允许 `http:` / `https:`，硬拦截 `file:`、`chrome:`、`javascript:`、`data:`、含账号密码 URL、云元数据 `169.254.*` 及非回环内网地址。
 - 默认 `allow_local: true` 放行 `localhost`、`127.0.0.1`、`[::1]` 便于本地前端调试；`allow_local: false` 时一并拒绝。
 
-## Evals 回归验证
+## 回归验证
 
-每次修改本能力实现或 SKILL 文档后，必须运行单元测试与真实浏览器 Evals：
+每次修改本能力实现或 SKILL 文档后，必须运行单元测试与真实浏览器端到端测试（`test/browser.test.mjs`、`test/browser-e2e.test.mjs`）：
 
 ```bash
-npm test && npm run eval:browser
+npm test
 ```
 
-详情见 [evals/browser/README.md](../../evals/browser/README.md)。
+单 Skill Agent 黑盒评测（`browser-spa-debug`）见 [evals/blackbox/README.md](../../evals/blackbox/README.md)。

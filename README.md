@@ -33,13 +33,13 @@ node ~/.agents/skills/fstack/bin/fstack.mjs doctor --fix
 | `web` | `fstack web` · `fstack/capabilities/web/web.mjs` | [capabilities/web/README.md](capabilities/web/README.md) |
 | `browser` | `fstack browser` · `fstack/capabilities/browser/browser.mjs` | [capabilities/browser/README.md](capabilities/browser/README.md) |
 | `px0` | `fstack px0` · `fstack/capabilities/px0/px0.mjs` | [capabilities/px0/README.md](capabilities/px0/README.md) |
-| `cpr` | `fstack cpr` · `fstack/capabilities/cpr/cpr.mjs` | [capabilities/cpr/README.md](capabilities/cpr/README.md) |
-| `dashboard` | `fstack dashboard` · `fstack/capabilities/dashboard/dashboard.mjs` | [capabilities/dashboard/README.md](capabilities/dashboard/README.md) |
+| `cpr` | `fstack cpr` · `fstack/capabilities/cpr/router.mjs` | [capabilities/cpr/README.md](capabilities/cpr/README.md) |
+| `dashboard` | `fstack dashboard` · `fstack/capabilities/dashboard/server.mjs` | [capabilities/dashboard/README.md](capabilities/dashboard/README.md) |
 | `jobs` | `fstack jobs` · `fstack/capabilities/jobs/jobs.mjs` | [capabilities/jobs/README.md](capabilities/jobs/README.md) |
 | `events` | `fstack events` · `fstack/capabilities/events/events.mjs` | [capabilities/events/README.md](capabilities/events/README.md) |
 | `paseo` | `fstack paseo` · `fstack/capabilities/paseo/paseo.mjs` | [capabilities/paseo/README.md](capabilities/paseo/README.md) |
 | `wecom` | `fstack wecom` · `fstack/capabilities/wecom/send.mjs` | [capabilities/wecom/README.md](capabilities/wecom/README.md) |
-| `ops` | `fstack doctor` · `fstack link` · `fstack/capabilities/ops/doctor.mjs` / `link.mjs` | [capabilities/ops/README.md](capabilities/ops/README.md) |
+| `ops` | `fstack doctor|link|caps|api` · `fstack/capabilities/ops/doctor.mjs` / `link.mjs` / `introspect.mjs` | [capabilities/ops/README.md](capabilities/ops/README.md) |
 
 ## SDK 编排示例
 

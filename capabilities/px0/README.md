@@ -53,12 +53,12 @@ console.log(state.items);
 - `px0Url(target, opts)`、`px0Open(target, opts)`、`px0State(opts)`、`px0Stop(id, opts)`
 - 底层：`resolvePx0Config`、`parseTargetSpec`、`resolveWorkspaceTarget`、`buildPx0Url`、`requestWorkbench`、`runPx0Cli`
 
-## Evals 回归验证
+## 回归验证
 
-每次修改本能力实现或 `SKILL.md` 路由提示后，可运行单元测试与单 Skill Agent 黑盒评测：
+每次修改本能力实现或 `SKILL.md` 路由提示后，运行确定性测试（`test/px0.test.mjs`、`test/px0-contract.test.mjs`）：
 
 ```bash
-npm test && npm run eval:px0
+npm test
 ```
 
-详情见 [evals/px0/README.md](../../evals/px0/README.md)。
+单 Skill Agent 黑盒评测（`px0-review-link`、`px0-dir-review`）见 [evals/blackbox/README.md](../../evals/blackbox/README.md)。

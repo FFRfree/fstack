@@ -1,12 +1,14 @@
-# Ops (`doctor` · `link`)
+# Ops (`doctor` · `link` · `caps` · `api`)
 
-统一入口 `fstack doctor` / `fstack link`（或 SDK `import { runDoctor } from 'fstack/capabilities/ops/doctor.mjs'` / `import { syncLinks } from 'fstack/capabilities/ops/link.mjs'`）：
+统一入口 `fstack doctor|link|caps|api`（SDK：`fstack/capabilities/ops/doctor.mjs` · `link.mjs` · `introspect.mjs`）：
 
 ```bash
 fstack doctor [--fix] [--json]
 fstack link [--dry-run] [--check] [--json]
+fstack caps [--json]
+fstack api [capability] [--json]
 ```
 
-- **`doctor`**：体检 Node 版本（`>=22.18.0`）、`fstack` PATH/软链、`$FSTACK_HOME/config.json`、各 harness 技能软链，以及 `config.capabilities` 中已显式启用的能力（未启用的能力自动 `SKIP`）。加 `--fix` 自动初始化 `$FSTACK_HOME/{data,config.json}`、`~/.local/bin/fstack` 与各 harness 软链。
-- **`link`**：自动探测本机已安装的 Agent harness 目录（`.agents`、`.gemini/config`、`.claude`、`.cursor`、`.codex`、`.hermes`、`.pi/agent`、`.omp/agent`），为 `fstack` 与 `config.expose_playbooks` 创建安全软链（从不覆盖非软链实体）。
-- **模块函数（`fstack/capabilities/ops/doctor.mjs` / `link.mjs`）**：`runDoctor(opts)` / `syncLinks(opts)` 及底层 `findExecutable`、`detectHarnesses`、`desiredEntries`、`inspectLink`。
+- **`doctor`**：体检 Node 版本（`>=22.18.0`）、`fstack` PATH/软链、`$FSTACK_HOME/config.json`、harness 软链与已启用能力（未启用 `SKIP`）。`--fix` 自动补齐目录、最小配置、CLI 与 harness 软链。
+- **`link`**：探测本机 harness（`.agents`、`.gemini/config`、`.claude`、`.cursor`、`.codex`、`.hermes`、`.pi/agent`、`.omp/agent`），为 `fstack` 与 `expose_playbooks` 建安全软链（不覆盖非软链实体）。
+- **`caps` / `api`**：即时读取本机启用的能力并动态内省模块导出签名，代替文档手写清单。

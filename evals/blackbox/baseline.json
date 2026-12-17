@@ -1,0 +1,427 @@
+{
+  "version": 1,
+  "savedAt": "2026-12-15T16:39:39.987Z",
+  "source": "2026-12-15T15-47-01-295Z",
+  "cells": [
+    {
+      "task": "bm-note-dedupe",
+      "model": "cpr/deepseek-v4.1-flash",
+      "total": 3,
+      "passed": 3,
+      "budgetPassed": 2,
+      "medians": {
+        "toolCalls": 8,
+        "failedCalls": 1,
+        "peakStepOutputBytes": 3599,
+        "inputTokens": 51670,
+        "totalOutputBytes": 7688
+      }
+    },
+    {
+      "task": "bm-note-dedupe",
+      "model": "cpr/glm-5.3-flash",
+      "total": 3,
+      "passed": 3,
+      "budgetPassed": 2,
+      "medians": {
+        "toolCalls": 8,
+        "failedCalls": 0,
+        "peakStepOutputBytes": 3599,
+        "inputTokens": 41125,
+        "totalOutputBytes": 7052
+      }
+    },
+    {
+      "task": "bm-note-dedupe",
+      "model": "cpr/mimo-v2.6-flash",
+      "total": 3,
+      "passed": 3,
+      "budgetPassed": 1,
+      "medians": {
+        "toolCalls": 9,
+        "failedCalls": 0,
+        "peakStepOutputBytes": 3599,
+        "inputTokens": 42052,
+        "totalOutputBytes": 7217
+      }
+    },
+    {
+      "task": "bm-note-new",
+      "model": "cpr/deepseek-v4.1-flash",
+      "total": 3,
+      "passed": 3,
+      "budgetPassed": 0,
+      "medians": {
+        "toolCalls": 13,
+        "failedCalls": 1,
+        "peakStepOutputBytes": 5337,
+        "inputTokens": 78127,
+        "totalOutputBytes": 27945
+      }
+    },
+    {
+      "task": "bm-note-new",
+      "model": "cpr/glm-5.3-flash",
+      "total": 3,
+      "passed": 3,
+      "budgetPassed": 1,
+      "medians": {
+        "toolCalls": 11,
+        "failedCalls": 0,
+        "peakStepOutputBytes": 3599,
+        "inputTokens": 63353,
+        "totalOutputBytes": 9777
+      }
+    },
+    {
+      "task": "bm-note-new",
+      "model": "cpr/mimo-v2.6-flash",
+      "total": 3,
+      "passed": 3,
+      "budgetPassed": 1,
+      "medians": {
+        "toolCalls": 11,
+        "failedCalls": 2,
+        "peakStepOutputBytes": 3599,
+        "inputTokens": 58739,
+        "totalOutputBytes": 8896
+      }
+    },
+    {
+      "task": "browser-spa-debug",
+      "model": "cpr/deepseek-v4.1-flash",
+      "total": 3,
+      "passed": 3,
+      "budgetPassed": 3,
+      "medians": {
+        "toolCalls": 5,
+        "failedCalls": 0,
+        "peakStepOutputBytes": 5494,
+        "inputTokens": 38249,
+        "totalOutputBytes": 12091
+      }
+    },
+    {
+      "task": "browser-spa-debug",
+      "model": "cpr/glm-5.3-flash",
+      "total": 3,
+      "passed": 3,
+      "budgetPassed": 3,
+      "medians": {
+        "toolCalls": 6,
+        "failedCalls": 0,
+        "peakStepOutputBytes": 5588,
+        "inputTokens": 37973,
+        "totalOutputBytes": 12444
+      }
+    },
+    {
+      "task": "browser-spa-debug",
+      "model": "cpr/mimo-v2.6-flash",
+      "total": 3,
+      "passed": 3,
+      "budgetPassed": 3,
+      "medians": {
+        "toolCalls": 7,
+        "failedCalls": 0,
+        "peakStepOutputBytes": 5588,
+        "inputTokens": 38061,
+        "totalOutputBytes": 13484
+      }
+    },
+    {
+      "task": "investigate-readonly",
+      "model": "cpr/deepseek-v4.1-flash",
+      "total": 3,
+      "passed": 3,
+      "budgetPassed": 2,
+      "medians": {
+        "toolCalls": 10,
+        "failedCalls": 0,
+        "peakStepOutputBytes": 1634,
+        "inputTokens": 17639,
+        "totalOutputBytes": 3407
+      }
+    },
+    {
+      "task": "investigate-readonly",
+      "model": "cpr/glm-5.3-flash",
+      "total": 3,
+      "passed": 2,
+      "budgetPassed": 0,
+      "medians": {
+        "toolCalls": 11,
+        "failedCalls": 0,
+        "peakStepOutputBytes": 1550,
+        "inputTokens": 45812,
+        "totalOutputBytes": 4657
+      }
+    },
+    {
+      "task": "investigate-readonly",
+      "model": "cpr/mimo-v2.6-flash",
+      "total": 3,
+      "passed": 2,
+      "budgetPassed": 0,
+      "medians": {
+        "toolCalls": 13,
+        "failedCalls": 0,
+        "peakStepOutputBytes": 1962,
+        "inputTokens": 33219,
+        "totalOutputBytes": 4550
+      }
+    },
+    {
+      "task": "negative-plain-coding",
+      "model": "cpr/deepseek-v4.1-flash",
+      "total": 3,
+      "passed": 3,
+      "budgetPassed": 3,
+      "medians": {
+        "toolCalls": 4,
+        "failedCalls": 0,
+        "peakStepOutputBytes": 226,
+        "inputTokens": 17696,
+        "totalOutputBytes": 422
+      }
+    },
+    {
+      "task": "negative-plain-coding",
+      "model": "cpr/glm-5.3-flash",
+      "total": 3,
+      "passed": 3,
+      "budgetPassed": 3,
+      "medians": {
+        "toolCalls": 4,
+        "failedCalls": 0,
+        "peakStepOutputBytes": 226,
+        "inputTokens": 16435,
+        "totalOutputBytes": 422
+      }
+    },
+    {
+      "task": "negative-plain-coding",
+      "model": "cpr/mimo-v2.6-flash",
+      "total": 3,
+      "passed": 1,
+      "budgetPassed": 3,
+      "medians": {
+        "toolCalls": 4,
+        "failedCalls": 0,
+        "peakStepOutputBytes": 226,
+        "inputTokens": 16634,
+        "totalOutputBytes": 422
+      }
+    },
+    {
+      "task": "omp-eval-compose",
+      "model": "cpr/deepseek-v4.1-flash",
+      "total": 3,
+      "passed": 2,
+      "budgetPassed": 0,
+      "medians": {
+        "toolCalls": 16,
+        "failedCalls": 1,
+        "peakStepOutputBytes": 14284,
+        "inputTokens": 195130,
+        "totalOutputBytes": 43450
+      }
+    },
+    {
+      "task": "omp-eval-compose",
+      "model": "cpr/glm-5.3-flash",
+      "total": 3,
+      "passed": 1,
+      "budgetPassed": 0,
+      "medians": {
+        "toolCalls": 9,
+        "failedCalls": 0,
+        "peakStepOutputBytes": 3599,
+        "inputTokens": 77212,
+        "totalOutputBytes": 17099
+      }
+    },
+    {
+      "task": "omp-eval-compose",
+      "model": "cpr/mimo-v2.6-flash",
+      "total": 3,
+      "passed": 1,
+      "budgetPassed": 0,
+      "medians": {
+        "toolCalls": 5,
+        "failedCalls": 0,
+        "peakStepOutputBytes": 3599,
+        "inputTokens": 32521,
+        "totalOutputBytes": 12725
+      }
+    },
+    {
+      "task": "px0-review-link",
+      "model": "cpr/deepseek-v4.1-flash",
+      "total": 3,
+      "passed": 2,
+      "budgetPassed": 1,
+      "medians": {
+        "toolCalls": 9,
+        "failedCalls": 1,
+        "peakStepOutputBytes": 3599,
+        "inputTokens": 52264,
+        "totalOutputBytes": 6798
+      }
+    },
+    {
+      "task": "px0-review-link",
+      "model": "cpr/glm-5.3-flash",
+      "total": 3,
+      "passed": 2,
+      "budgetPassed": 3,
+      "medians": {
+        "toolCalls": 2,
+        "failedCalls": 0,
+        "peakStepOutputBytes": 3599,
+        "inputTokens": 12354,
+        "totalOutputBytes": 3667
+      }
+    },
+    {
+      "task": "px0-review-link",
+      "model": "cpr/mimo-v2.6-flash",
+      "total": 3,
+      "passed": 3,
+      "budgetPassed": 2,
+      "medians": {
+        "toolCalls": 4,
+        "failedCalls": 0,
+        "peakStepOutputBytes": 3599,
+        "inputTokens": 18841,
+        "totalOutputBytes": 6448
+      }
+    },
+    {
+      "task": "session-search",
+      "model": "cpr/deepseek-v4.1-flash",
+      "total": 3,
+      "passed": 3,
+      "budgetPassed": 2,
+      "medians": {
+        "toolCalls": 6,
+        "failedCalls": 0,
+        "peakStepOutputBytes": 3599,
+        "inputTokens": 32859,
+        "totalOutputBytes": 10867
+      }
+    },
+    {
+      "task": "session-search",
+      "model": "cpr/glm-5.3-flash",
+      "total": 3,
+      "passed": 3,
+      "budgetPassed": 2,
+      "medians": {
+        "toolCalls": 5,
+        "failedCalls": 1,
+        "peakStepOutputBytes": 3599,
+        "inputTokens": 30922,
+        "totalOutputBytes": 8329
+      }
+    },
+    {
+      "task": "session-search",
+      "model": "cpr/mimo-v2.6-flash",
+      "total": 3,
+      "passed": 3,
+      "budgetPassed": 3,
+      "medians": {
+        "toolCalls": 5,
+        "failedCalls": 0,
+        "peakStepOutputBytes": 3599,
+        "inputTokens": 27517,
+        "totalOutputBytes": 8801
+      }
+    },
+    {
+      "task": "subagent-log-sweep",
+      "model": "cpr/deepseek-v4.1-flash",
+      "total": 3,
+      "passed": 0,
+      "budgetPassed": 3,
+      "medians": {
+        "toolCalls": 1,
+        "failedCalls": 0,
+        "peakStepOutputBytes": 1886,
+        "inputTokens": 9981,
+        "totalOutputBytes": 1886
+      }
+    },
+    {
+      "task": "subagent-log-sweep",
+      "model": "cpr/glm-5.3-flash",
+      "total": 3,
+      "passed": 0,
+      "budgetPassed": 3,
+      "medians": {
+        "toolCalls": 3,
+        "failedCalls": 0,
+        "peakStepOutputBytes": 3599,
+        "inputTokens": 18052,
+        "totalOutputBytes": 4519
+      }
+    },
+    {
+      "task": "subagent-log-sweep",
+      "model": "cpr/mimo-v2.6-flash",
+      "total": 3,
+      "passed": 0,
+      "budgetPassed": 3,
+      "medians": {
+        "toolCalls": 2,
+        "failedCalls": 0,
+        "peakStepOutputBytes": 1164,
+        "inputTokens": 13464,
+        "totalOutputBytes": 1431
+      }
+    },
+    {
+      "task": "web-local-page",
+      "model": "cpr/deepseek-v4.1-flash",
+      "total": 3,
+      "passed": 3,
+      "budgetPassed": 3,
+      "medians": {
+        "toolCalls": 3,
+        "failedCalls": 0,
+        "peakStepOutputBytes": 3599,
+        "inputTokens": 18199,
+        "totalOutputBytes": 4166
+      }
+    },
+    {
+      "task": "web-local-page",
+      "model": "cpr/glm-5.3-flash",
+      "total": 3,
+      "passed": 3,
+      "budgetPassed": 3,
+      "medians": {
+        "toolCalls": 2,
+        "failedCalls": 0,
+        "peakStepOutputBytes": 312,
+        "inputTokens": 10217,
+        "totalOutputBytes": 567
+      }
+    },
+    {
+      "task": "web-local-page",
+      "model": "cpr/mimo-v2.6-flash",
+      "total": 3,
+      "passed": 3,
+      "budgetPassed": 3,
+      "medians": {
+        "toolCalls": 2,
+        "failedCalls": 0,
+        "peakStepOutputBytes": 312,
+        "inputTokens": 10176,
+        "totalOutputBytes": 567
+      }
+    }
+  ]
+}

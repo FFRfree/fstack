@@ -13,6 +13,8 @@ import { REPO_ROOT, isCliMain } from '../capabilities/core/env.mjs';
 const SUBCOMMANDS = {
   doctor: ['ops/doctor.mjs', 'runDoctorCli'],
   link: ['ops/link.mjs', 'runLinkCli'],
+  caps: ['ops/introspect.mjs', 'runCapsCli'],
+  api: ['ops/introspect.mjs', 'runApiCli'],
   bm: ['bm/bm.mjs', 'runBmCliEntry'],
   session: ['session/session.mjs', 'runSessionCli'],
   web: ['web/web.mjs', 'runWebCli'],
@@ -115,7 +117,7 @@ function printHelp() {
     '  fstack -e "<code>" [args...]        Evaluate inline ESM code with `fstack` available',
     '',
     'Commands:',
-    '  doctor | link | bm | session | web | browser | px0 | wecom | events | jobs | cpr | dashboard | paseo',
+    '  doctor | link | caps | api | bm | session | web | browser | px0 | wecom | events | jobs | cpr | dashboard | paseo',
   ].join('\n') + '\n');
 }
 
